@@ -33,7 +33,6 @@ type LocalGymRow = {
 };
 
 const DEFAULT_RADIUS_METERS = 15000;
-const LEGACY_SPORTCLUB_PILAR_ADDRESS = "Av. Lagomarsino 905, Ruta 8 y Guido, Pilar, Buenos Aires";
 
 let gimnasioTableReady = false;
 let gimnasioSeedReady = false;
@@ -188,33 +187,6 @@ export const seedGimnasiosIfMissing = async () => {
 
   await ensureGimnasioTable();
 
-  await pool.query(
-    `DELETE FROM gimnasio
-     WHERE LOWER(nombre) = LOWER($1)
-       AND direccion = $2`,
-    ["SportClub Pilar", LEGACY_SPORTCLUB_PILAR_ADDRESS]
-  );
-
-  const sportClubPilarSeed = seedGimnasios.find((gym) => gym.nombre === "SportClub Pilar");
-
-  if (sportClubPilarSeed) {
-    await pool.query(
-      `UPDATE gimnasio
-       SET direccion = $2,
-           latitud = $3,
-           longitud = $4,
-           descripcion = COALESCE(descripcion, $5)
-       WHERE LOWER(nombre) = LOWER($1)`,
-      [
-        sportClubPilarSeed.nombre,
-        sportClubPilarSeed.direccion,
-        sportClubPilarSeed.latitud,
-        sportClubPilarSeed.longitud,
-        sportClubPilarSeed.descripcion,
-      ]
-    );
-  }
-
   for (const gym of seedGimnasios) {
     await pool.query(
       `INSERT INTO gimnasio (nombre, direccion, latitud, longitud, descripcion)
@@ -241,13 +213,50 @@ export const seedGimnasiosIfMissing = async () => {
       await pool.query(
         `UPDATE gimnasio
          SET usuario_id = $2
-         WHERE LOWER(nombre) = LOWER($1)`,
+         WHERE LOWER(nombre) = LOWER($1) AND usuario_id IS NULL
+           AND NOT EXISTS (SELECT 1 FROM gimnasio WHERE usuario_id = $2)`,
         [profile.gimnasioNombre, userId]
       );
     }
   }
 
   gimnasioSeedReady = true;
+};
+
+export const getOwnLocation = async (userId: number) => {
+  await seedGimnasiosIfMissing();
+  const result = await pool.query<{ latitud: number; longitud: number }>(
+    "SELECT latitud, longitud FROM gimnasio WHERE usuario_id = $1 ORDER BY id_gimnasio LIMIT 1",
+    [userId],
+  );
+  return result.rows[0] ?? null;
+};
+
+export const saveOwnLocation = async (userId: number, lat: number, lng: number) => {
+  await seedGimnasiosIfMissing();
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock($1, $2)", [173901, userId]);
+    const result = await client.query(
+      "UPDATE gimnasio SET latitud = $2, longitud = $3 WHERE usuario_id = $1",
+      [userId, lat, lng],
+    );
+    if (!result.rowCount) {
+      await client.query(
+        `INSERT INTO gimnasio (usuario_id, nombre, direccion, latitud, longitud)
+         SELECT u.id, COALESCE(NULLIF(TRIM(gp.nombre_gimnasio), ''), u.username), gp.direccion, $2, $3
+         FROM usuario u LEFT JOIN gimnasio_perfil gp ON gp.usuario_id = u.id WHERE u.id = $1`,
+        [userId, lat, lng],
+      );
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 };
 
 export const getGimnasiosCercanos = async (

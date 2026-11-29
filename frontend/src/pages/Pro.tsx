@@ -5,8 +5,6 @@ type PlanId = "monthly" | "yearly" | "lifetime";
 type Plan = {
   id: PlanId;
   name: string;
-  price: number;
-  priceText: string;
   description: string;
   badge?: string;
 };
@@ -15,23 +13,16 @@ const plans: Plan[] = [
   {
     id: "monthly",
     name: "Mensual",
-    price: 2.99,
-    priceText: "USD 2.99",
     description: "Facturado mensualmente",
   },
   {
     id: "yearly",
     name: "Anual",
-    price: 23.99,
-    priceText: "USD 23.99",
     description: "Facturado anualmente",
-    badge: "Ahorra 33%",
   },
   {
     id: "lifetime",
     name: "Para Siempre",
-    price: 74.99,
-    priceText: "USD 74.99",
     description: "Paga una sola vez",
   },
 ];
@@ -93,43 +84,88 @@ function Pro({ onClose, onExplorePro, authToken, onAuthExpired }: ProProps) {
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [isPro, setIsPro] = useState(false);
   const [activePlan, setActivePlan] = useState<PlanId | null>(null);
+  const [awaitingPayment, setAwaitingPayment] = useState(false);
+  const [planPrices, setPlanPrices] = useState<{ currency: string; amounts: Record<PlanId, number> } | null>(null);
 
   const selectedPlan = plans.find((plan) => plan.id === selectedPlanId) ?? plans[1];
 
   useEffect(() => {
     let cancelled = false;
+    fetch("http://localhost:3000/suscripciones/plans", { headers: { Authorization: `Bearer ${authToken}` } })
+      .then(async (res) => {
+        if (res.status === 401) { onAuthExpired(); throw new Error("Sesión vencida"); }
+        if (!res.ok) throw new Error("No se pudieron cargar los precios");
+        return res.json() as Promise<{ currency: string; plans: Record<PlanId, { amount: number }> }>;
+      })
+      .then((data) => { if (!cancelled) setPlanPrices({ currency: data.currency, amounts: { monthly: data.plans.monthly.amount, yearly: data.plans.yearly.amount, lifetime: data.plans.lifetime.amount } }); })
+      .catch(() => { if (!cancelled) setMessage("No se pudieron cargar los precios. Volvé a abrir esta pantalla."); });
+    return () => { cancelled = true; };
+  }, [authToken, onAuthExpired]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let timer: number | undefined;
+    const payment = new URLSearchParams(window.location.search).get("payment");
+    const returning = awaitingPayment || payment === "success" || payment === "return" || payment === "pending";
+    let attempts = 0;
+
+    if (returning) {
+      setMessageTone("success");
+      setMessage("Estamos verificando tu pago. Esto puede tardar unos momentos.");
+    } else if (payment === "failure") {
+      setMessage("El pago no se completó. Podés volver a intentarlo.");
+    }
 
     const loadSubscription = async () => {
+      attempts += 1;
       try {
-        const response = await fetch("http://localhost:3000/suscripciones/me", {
+        const response = await fetch("http://localhost:3000/suscripciones/sync", {
+          method: "POST",
           headers: { Authorization: `Bearer ${authToken}` },
         });
         if (response.status === 401) {
           onAuthExpired();
           return;
         }
-        if (!response.ok) {
-          return;
-        }
+        if (!response.ok) throw new Error("No se pudo consultar la suscripción");
 
-const data = (await response.json()) as {
+        const data = (await response.json()) as {
           isPro?: boolean;
           subscription?: { plan?: PlanId } | null;
         };
         if (!cancelled) {
           setIsPro(Boolean(data.isPro));
           setActivePlan(data.subscription?.plan ?? null);
+          if (data.isPro) { setMessage(""); setAwaitingPayment(false); }
         }
+        if (data.isPro) return;
       } catch {
         // El checkout sigue disponible aunque falle esta consulta informativa.
       }
+      if (!cancelled && returning) {
+        if (attempts < 10) {
+          timer = window.setTimeout(() => void loadSubscription(), 3000);
+        } else {
+          setMessageTone("success");
+          setMessage("El pago sigue en verificación. Volvé a consultar tu plan más tarde.");
+        }
+      }
     };
 
+    const refreshOnFocus = () => {
+      if (!returning) return;
+      window.clearTimeout(timer);
+      attempts = 0;
+      void loadSubscription();
+    };
+    window.addEventListener("focus", refreshOnFocus);
     void loadSubscription();
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", refreshOnFocus);
     };
-  }, [authToken, onAuthExpired]);
+  }, [authToken, onAuthExpired, awaitingPayment]);
 
   const handleGoToPayment = async (plan: Plan) => {
     const paymentWindow = window.open("about:blank", "_blank");
@@ -148,7 +184,6 @@ const data = (await response.json()) as {
       });
       const data = (await response.json()) as {
         checkoutUrl?: string;
-        mockActivated?: boolean;
         error?: string;
       };
 
@@ -161,22 +196,13 @@ const data = (await response.json()) as {
         throw new Error(data.error || "No se pudo iniciar el pago");
       }
 
-      if (data.mockActivated) {
-        setIsPro(true);
-        setActivePlan(plan.id);
-        setMessageTone("success");
-        setMessage("Plan PRO activado en modo demostracion.");
-        if (paymentWindow) {
-          paymentWindow.opener = null;
-          paymentWindow.location.replace(data.checkoutUrl);
-        } else {
-          window.location.assign(data.checkoutUrl);
-        }
-        return;
+      if (paymentWindow) {
+        paymentWindow.opener = null;
+        paymentWindow.location.replace(data.checkoutUrl);
+        setAwaitingPayment(true);
+      } else {
+        window.location.assign(data.checkoutUrl);
       }
-
-      paymentWindow?.close();
-      window.location.assign(data.checkoutUrl);
     } catch (error) {
       paymentWindow?.close();
       setMessageTone("error");
@@ -363,7 +389,7 @@ const data = (await response.json()) as {
                         </span>
                         <small>{plan.description}</small>
                       </span>
-                      <span className="pro-plan-price">{plan.priceText}</span>
+                      <span className="pro-plan-price">{planPrices ? `${planPrices.currency} ${planPrices.amounts[plan.id].toFixed(2)}` : "Cargando..."}</span>
                     </button>
                   );
                 })}
@@ -379,7 +405,7 @@ const data = (await response.json()) as {
                 type="button"
                 className="btn pro-payment-button"
                 onClick={() => handleGoToPayment(selectedPlan)}
-                disabled={loading}
+                disabled={loading || !planPrices}
               >
                 {loading ? "Preparando pago..." : `Ir a pagar - Plan ${selectedPlan.name}`}
               </button>

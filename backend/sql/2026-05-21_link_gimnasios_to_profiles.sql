@@ -47,7 +47,7 @@ SET usuario_id = (
   ORDER BY CASE WHEN LOWER(email) = LOWER('sportclubpilar@gmail.com') THEN 0 ELSE 1 END
   LIMIT 1
 )
-WHERE LOWER(nombre) = LOWER('SportClub Pilar');
+WHERE LOWER(nombre) = LOWER('SportClub Pilar') AND usuario_id IS NULL;
 
 UPDATE gimnasio
 SET usuario_id = (
@@ -58,4 +58,4 @@ SET usuario_id = (
   ORDER BY CASE WHEN LOWER(email) = LOWER('megatlon@gmail.com') THEN 0 ELSE 1 END
   LIMIT 1
 )
-WHERE LOWER(nombre) = LOWER('Megatlon Pilar');
+WHERE LOWER(nombre) = LOWER('Megatlon Pilar') AND usuario_id IS NULL;

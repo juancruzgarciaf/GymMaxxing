@@ -106,6 +106,14 @@ DB_PORT=5432
 
 Cada integrante del equipo puede necesitar valores distintos en `DB_USER`, `DB_PASSWORD`, `DB_NAME` o `DB_PORT`, según cómo tenga configurado PostgreSQL.
 
+### Mercado Pago de prueba
+
+Copiá `.env.example` a `.env` y completá la conexión a la base y las variables `MP_ACCESS_TOKEN`, `MP_TEST_PAYER_EMAIL`, `MP_WEBHOOK_SECRET` y `MP_WEBHOOK_URL` con los datos de la aplicación de prueba. Usá exclusivamente credenciales de prueba y `MP_TEST_MODE=true`. No compartas ni subas el archivo `.env`.
+
+La URL del webhook debe ser HTTPS y accesible desde Mercado Pago, terminada en `/suscripciones/webhook/mercadopago`. Configurá los tópicos `payment`, `subscription_preapproval` y `subscription_authorized_payment`. `FRONTEND_URL` debe ser una URL pública que permita volver a `/pro`; el backend incluye una redirección a Vite local para desarrollo. Verificá que moneda y montos configurados sean compatibles con la cuenta y coincidan con los precios mostrados en la pantalla PRO.
+
+Probá con comprador y vendedor de prueba: un plan mensual y el plan Para Siempre. Al regresar, la pantalla consulta el estado durante aproximadamente 30 segundos; si el webhook llega después, volvé a abrir PRO para actualizarlo. La activación depende de la confirmación de Mercado Pago, no del retorno del navegador.
+
 ### Variables para Gemini
 
 Para dejar lista la integración con generación inteligente de rutinas, sumá estas variables en `backend/.env`:

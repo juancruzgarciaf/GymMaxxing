@@ -4,8 +4,11 @@ import {
   cancelUserSubscription,
   createCheckout,
   getUserSubscription,
+  getPlans,
   processPaymentNotification,
   processPreapprovalNotification,
+  processAuthorizedPaymentNotification,
+  reconcileUserSubscription,
   SubscriptionPlanId,
 } from "../services/subscription.service";
 
@@ -14,12 +17,29 @@ const planIds: SubscriptionPlanId[] = ["monthly", "yearly", "lifetime"];
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : "Ocurrio un error inesperado";
 
+export const getSubscriptionPlans = (_req: Request, res: Response) => {
+  try {
+    return res.json({ currency: (process.env.MP_CURRENCY || "USD").trim().toUpperCase(), plans: getPlans() });
+  } catch {
+    return res.status(500).json({ error: "No se pudieron cargar los planes" });
+  }
+};
+
 export const getMySubscription = async (req: Request, res: Response) => {
   try {
     return res.json(await getUserSubscription(req.authUser!.id));
   } catch (error) {
     console.error("ERROR GET SUBSCRIPTION:", error);
     return res.status(500).json({ error: errorMessage(error) });
+  }
+};
+
+export const syncMySubscription = async (req: Request, res: Response) => {
+  try {
+    return res.json(await reconcileUserSubscription(req.authUser!.id));
+  } catch (error) {
+    console.error("ERROR SYNC SUBSCRIPTION:", error);
+    return res.status(503).json({ error: "No se pudo verificar el pago; intentá de nuevo más tarde" });
   }
 };
 
@@ -95,6 +115,8 @@ export const mercadoPagoWebhook = async (req: Request, res: Response) => {
       await processPaymentNotification(dataId, eventKey, req.body);
     } else if (type === "subscription_preapproval" || type === "preapproval") {
       await processPreapprovalNotification(dataId, eventKey, req.body);
+    } else if (type === "subscription_authorized_payment") {
+      await processAuthorizedPaymentNotification(dataId, eventKey, req.body);
     }
 
     return res.sendStatus(200);

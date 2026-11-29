@@ -11,6 +11,7 @@ import ProExerciseProgress from "../components/ProExerciseProgress";
 import ProWarmupCalculator from "../components/ProWarmupCalculator";
 import ProBodyMeasurements from "../components/ProBodyMeasurements";
 import CustomExerciseLibrary from "../components/CustomExerciseLibrary";
+import GymLocationEditor from "../components/GymLocationEditor";
 import { COUNTRY_OPTIONS } from "../lib/countries";
 import { isGymUser } from "../lib/roles";
 import { DESCRIPTION_MAX_LENGTH, USERNAME_MAX_LENGTH, limitDescription, limitUsername } from "../lib/textLimits";
@@ -1057,6 +1058,7 @@ function Perfil({
                   <input className="field" placeholder="Pais" value={gymForm.pais ?? ""} onChange={(event) => updateGymField("pais", event.target.value)} />
                   <input className="field wide-field" placeholder="Link de Google Maps opcional" value={gymForm.google_maps_url ?? ""} onChange={(event) => updateGymField("google_maps_url", event.target.value)} />
                 </div>
+                {authToken && <GymLocationEditor token={authToken} />}
               </div>
 
               <div className="gym-editor-section">

@@ -2,6 +2,8 @@ import { Router } from "express";
 import {
   cancelSubscription,
   getMySubscription,
+  getSubscriptionPlans,
+  syncMySubscription,
   mercadoPagoWebhook,
   startCheckout,
 } from "../controllers/subscription.controller";
@@ -22,7 +24,9 @@ import {
 const router = Router();
 
 router.post("/webhook/mercadopago", mercadoPagoWebhook);
+router.get("/plans", requireAuth, getSubscriptionPlans);
 router.get("/me", requireAuth, getMySubscription);
+router.post("/sync", requireAuth, syncMySubscription);
 router.get("/stats/evolution", requireAuth, requirePro, getMyWeeklyEvolution);
 router.get(
   "/stats/muscle-distribution",

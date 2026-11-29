@@ -10,7 +10,10 @@ type MercadoPagoResponse = {
   status?: string;
   external_reference?: string;
   currency_id?: string;
-  transaction_amount?: number;
+  transaction_amount?: number | string;
+  preapproval_id?: string;
+  payment?: { id?: number; status?: string };
+  results?: Array<{ id?: number | string; status?: string; payment?: { status?: string } }>;
   next_payment_date?: string;
   auto_recurring?: {
     currency_id?: string;
@@ -177,36 +180,13 @@ export const isUserPro = async (userId: number) => {
   return result.rowCount === 1;
 };
 
-const isMockPaymentEnabled = () =>
-  process.env.MP_MOCK_PAYMENTS?.trim().toLowerCase() === "true";
-
-const activateMockSubscription = async (
-  subscriptionId: number,
-  planId: SubscriptionPlanId,
-) => {
-  const endDateSql =
-    planId === "monthly"
-      ? "NOW() + INTERVAL '1 month'"
-      : planId === "yearly"
-        ? "NOW() + INTERVAL '1 year'"
-        : "NULL";
-
-  await pool.query(
-    `UPDATE suscripcion
-     SET estado = 'active',
-         fecha_inicio = NOW(),
-         fecha_fin = ${endDateSql},
-         fecha_cancelacion = NULL,
-         fecha_actualizacion = NOW()
-     WHERE id_suscripcion = $1`,
-    [subscriptionId],
-  );
-};
-
 export const createCheckout = async (
   user: { id: number; email: string },
   planId: SubscriptionPlanId,
 ) => {
+  if (process.env.MP_TEST_MODE?.trim().toLowerCase() !== "true") {
+    throw new Error("Mercado Pago requiere MP_TEST_MODE=true y credenciales de prueba");
+  }
   const plans = getPlans();
   const plan = plans[planId];
   const currency = (process.env.MP_CURRENCY || "USD").trim().toUpperCase();
@@ -269,15 +249,9 @@ export const createCheckout = async (
         [String(preference.id), subscriptionId],
       );
 
-      const mockActivated = isMockPaymentEnabled();
-      if (mockActivated) {
-        await activateMockSubscription(subscriptionId, plan.id);
-      }
-
       return {
-        checkoutUrl: preference.init_point || preference.sandbox_init_point,
+        checkoutUrl: preference.sandbox_init_point || preference.init_point,
         subscriptionId,
-        mockActivated,
       };
     }
 
@@ -306,15 +280,9 @@ export const createCheckout = async (
       [String(preapproval.id), subscriptionId],
     );
 
-    const mockActivated = isMockPaymentEnabled();
-    if (mockActivated) {
-      await activateMockSubscription(subscriptionId, plan.id);
-    }
-
     return {
       checkoutUrl: preapproval.init_point,
       subscriptionId,
-      mockActivated,
     };
   } catch (error) {
     await pool.query(
@@ -335,16 +303,6 @@ const findByExternalReference = async (externalReference: string) => {
   return result.rows[0];
 };
 
-const saveEvent = async (key: string, type: string, resourceId: string, payload: unknown) => {
-  const result = await pool.query(
-    `INSERT INTO evento_pago (clave_evento, tipo, recurso_id, payload)
-     VALUES ($1, $2, $3, $4::jsonb)
-     ON CONFLICT (clave_evento) DO NOTHING`,
-    [key, type, resourceId, JSON.stringify(payload)],
-  );
-  return result.rowCount === 1;
-};
-
 export const processPaymentNotification = async (
   resourceId: string,
   eventKey: string,
@@ -360,11 +318,6 @@ export const processPaymentNotification = async (
     return;
   }
 
-  const eventIsNew = await saveEvent(eventKey, "payment", resourceId, payload);
-  if (!eventIsNew) {
-    return;
-  }
-
   const expectedAmount = Number(subscription.monto);
   const amountMatches = Math.abs(Number(payment.transaction_amount) - expectedAmount) < 0.01;
   const currencyMatches = payment.currency_id === subscription.moneda;
@@ -376,14 +329,20 @@ export const processPaymentNotification = async (
         : "payment_failed";
 
   await pool.query(
-    `UPDATE suscripcion
+    `WITH evento AS (
+       INSERT INTO evento_pago (clave_evento, tipo, recurso_id, payload)
+       VALUES ($4, 'payment', $2, $5::jsonb)
+       ON CONFLICT (clave_evento) DO NOTHING
+       RETURNING 1
+     )
+     UPDATE suscripcion
      SET estado = $1,
          mp_payment_id = $2,
          fecha_inicio = CASE WHEN $1 = 'active' THEN COALESCE(fecha_inicio, NOW()) ELSE fecha_inicio END,
          fecha_fin = NULL,
          fecha_actualizacion = NOW()
-     WHERE id_suscripcion = $3`,
-    [nextStatus, resourceId, subscription.id_suscripcion],
+     WHERE id_suscripcion = $3 AND EXISTS (SELECT 1 FROM evento)`,
+    [nextStatus, resourceId, subscription.id_suscripcion, eventKey, JSON.stringify(payload)],
   );
 };
 
@@ -402,16 +361,11 @@ export const processPreapprovalNotification = async (
     return;
   }
 
-  const eventIsNew = await saveEvent(eventKey, "subscription_preapproval", resourceId, payload);
-  if (!eventIsNew) {
-    return;
-  }
-
   const amountMatches =
     Math.abs(Number(preapproval.auto_recurring?.transaction_amount) - Number(subscription.monto)) < 0.01;
   const currencyMatches = preapproval.auto_recurring?.currency_id === subscription.moneda;
   const statuses: Record<string, string> = {
-    authorized: "active",
+    authorized: "pending",
     paused: "paused",
     cancelled: "cancelled",
     canceled: "cancelled",
@@ -423,20 +377,94 @@ export const processPreapprovalNotification = async (
       : "payment_failed";
 
   await pool.query(
-    `UPDATE suscripcion
-     SET estado = $1,
+    `WITH evento AS (
+       INSERT INTO evento_pago (clave_evento, tipo, recurso_id, payload)
+       VALUES ($4, 'subscription_preapproval', $2, $5::jsonb)
+       ON CONFLICT (clave_evento) DO NOTHING
+       RETURNING 1
+     )
+     UPDATE suscripcion
+     SET estado = CASE WHEN $1 = 'pending' AND $6::boolean AND estado = 'active'
+                       THEN estado ELSE $1 END,
          mp_preapproval_id = $2,
          fecha_inicio = CASE WHEN $1 = 'active' THEN COALESCE(fecha_inicio, NOW()) ELSE fecha_inicio END,
          fecha_fin = NULL,
          fecha_cancelacion = CASE WHEN $1 = 'cancelled' THEN NOW() ELSE fecha_cancelacion END,
          fecha_actualizacion = NOW()
-     WHERE id_suscripcion = $3`,
+     WHERE id_suscripcion = $3 AND EXISTS (SELECT 1 FROM evento)`,
     [
       nextStatus,
       resourceId,
       subscription.id_suscripcion,
+      eventKey,
+      JSON.stringify(payload),
+      preapproval.status === "authorized",
     ],
   );
+};
+
+export const processAuthorizedPaymentNotification = async (resourceId: string, eventKey: string, payload: unknown) => {
+  const invoice = await mercadoPagoRequest(`/authorized_payments/${encodeURIComponent(resourceId)}`);
+  if (!invoice.preapproval_id || invoice.payment?.status !== "approved") return;
+  const preapproval = await mercadoPagoRequest(`/preapproval/${encodeURIComponent(invoice.preapproval_id)}`);
+  if (!preapproval.external_reference || preapproval.status !== "authorized") return;
+  const subscription = await findByExternalReference(preapproval.external_reference);
+  if (!subscription || subscription.plan === "lifetime" ||
+      invoice.currency_id !== subscription.moneda ||
+      Math.abs(Number(invoice.transaction_amount) - Number(subscription.monto)) >= 0.01 ||
+      !Number.isFinite(Number(invoice.transaction_amount))) return;
+  await pool.query(
+    `WITH evento AS (
+       INSERT INTO evento_pago (clave_evento, tipo, recurso_id, payload)
+       VALUES ($3, 'subscription_authorized_payment', $2, $4::jsonb)
+       ON CONFLICT (clave_evento) DO NOTHING RETURNING 1
+     )
+     UPDATE suscripcion SET estado = 'active', mp_preapproval_id = $5,
+       mp_payment_id = $6, fecha_inicio = COALESCE(fecha_inicio, NOW()),
+       fecha_actualizacion = NOW()
+     WHERE id_suscripcion = $1 AND estado NOT IN ('cancelled', 'paused')
+       AND EXISTS (SELECT 1 FROM evento)`,
+    [subscription.id_suscripcion, resourceId, eventKey, JSON.stringify(payload), invoice.preapproval_id, String(invoice.payment.id ?? "")],
+  );
+};
+
+export const reconcileUserSubscription = async (userId: number) => {
+  const result = await pool.query<SubscriptionRow>(
+    `SELECT * FROM suscripcion
+     WHERE usuario_id = $1 AND estado = 'pending'
+       AND (mp_preapproval_id IS NOT NULL OR mp_preference_id IS NOT NULL)
+     ORDER BY fecha_creacion DESC LIMIT 10`,
+    [userId],
+  );
+  let failed = false;
+  for (const subscription of result.rows) {
+    try {
+      if (subscription.plan === "lifetime") {
+        const payments = await mercadoPagoRequest(
+          `/v1/payments/search?external_reference=${encodeURIComponent(subscription.external_reference)}&sort=date_created&criteria=desc`,
+        );
+        const approved = payments.results?.find((payment) => payment.status === "approved" && payment.id != null);
+        if (approved?.id != null) {
+          const id = String(approved.id);
+          await processPaymentNotification(id, `reconciliation:payment:${id}`, { source: "reconciliation" });
+        }
+      } else if (subscription.mp_preapproval_id) {
+        const invoices = await mercadoPagoRequest(
+          `/authorized_payments/search?preapproval_id=${encodeURIComponent(subscription.mp_preapproval_id)}`,
+        );
+        const approved = invoices.results?.find((invoice) => invoice.payment?.status === "approved" && invoice.id != null);
+        if (approved?.id != null) {
+          const id = String(approved.id);
+          await processAuthorizedPaymentNotification(id, `reconciliation:${id}`, { source: "reconciliation" });
+        }
+      }
+      if (await isUserPro(userId)) return getUserSubscription(userId);
+    } catch {
+      failed = true;
+    }
+  }
+  if (failed) throw new Error("No se pudieron verificar todos los intentos pendientes");
+  return getUserSubscription(userId);
 };
 
 export const cancelUserSubscription = async (userId: number) => {
@@ -456,21 +484,14 @@ export const cancelUserSubscription = async (userId: number) => {
   if (subscription.plan === "lifetime") {
     throw new Error("El plan Para Siempre no es una suscripcion recurrente");
   }
-  const mockPayment = isMockPaymentEnabled();
-
-  if (!mockPayment && !subscription.mp_preapproval_id) {
+  if (!subscription.mp_preapproval_id) {
     throw new Error("La suscripcion no tiene un identificador de Mercado Pago");
   }
 
-  if (!mockPayment) {
-    await mercadoPagoRequest(
-      `/preapproval/${encodeURIComponent(subscription.mp_preapproval_id!)}`,
-      {
-        method: "PUT",
-        body: { status: "cancelled" },
-      },
-    );
-  }
+  await mercadoPagoRequest(
+    `/preapproval/${encodeURIComponent(subscription.mp_preapproval_id)}`,
+    { method: "PUT", body: { status: "cancelled" } },
+  );
 
   await pool.query(
     `UPDATE suscripcion
