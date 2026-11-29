@@ -183,6 +183,8 @@ function Tendencias({ usuario, onOpenProfile, onOpenTraining, onOpenRoutine }: T
   const [loading, setLoading] = useState(cachedTrends == null);
   const [error, setError] = useState("");
   const scrollRestoredRef = useRef(false);
+  const panelRef = useRef<HTMLElement>(null);
+  const scrollToPanelRef = useRef(false);
 
   // La categoria elegida vive en la URL (/descubrir/tendencias/<categoria>), asi "Volver" y el
   // boton atras del navegador regresan exactamente al ranking que se estaba mirando.
@@ -276,8 +278,27 @@ function Tendencias({ usuario, onOpenProfile, onOpenTraining, onOpenRoutine }: T
     }
 
     // replace: cambiar de categoria no agrega entradas al historial ni recarga nada.
+    scrollToPanelRef.current = true;
     navigate(`${TRENDS_BASE_PATH}/${config.slug}`, { replace: true });
   };
+
+  // En celular el ranking queda abajo de todas las categorias: al elegir una, bajamos hasta el
+  // ranking para que se vea el cambio (si ya esta a la vista, no se mueve nada).
+  useEffect(() => {
+    if (!scrollToPanelRef.current || !selectedTrend) {
+      return;
+    }
+
+    scrollToPanelRef.current = false;
+    const panel = panelRef.current;
+    if (!panel) {
+      return;
+    }
+
+    if (panel.getBoundingClientRect().top > window.innerHeight * 0.75) {
+      panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [selectedTrend]);
 
   const openItem = (item: TrendItem) => {
     if (isRoutine(item)) {
@@ -319,7 +340,7 @@ function Tendencias({ usuario, onOpenProfile, onOpenTraining, onOpenRoutine }: T
       {error ? <div className="status error">{error}</div> : null}
 
       {!loading && !error && selectedConfig ? (
-        <section className="trend-panel">
+        <section className="trend-panel" ref={panelRef}>
           <div className="trend-panel-head">
             <div>
               <h2>{selectedConfig.title}</h2>

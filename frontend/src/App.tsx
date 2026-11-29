@@ -734,6 +734,8 @@ function App() {
                 setAppToast({ type: "ok", text });
                 setNotificationsOpen(false);
                 setHomeRefreshKey((prev) => prev + 1);
+                // El perfil queda montado de fondo: lo recargamos para que muestre el entrenamiento y su foto.
+                setProfileRefreshKey((prev) => prev + 1);
                 navigate(pathForScreen("home"), { replace: true });
               }}
             />

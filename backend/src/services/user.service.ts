@@ -1158,6 +1158,8 @@ export const getFollowers = async (userId: number, viewerId?: number) =>
 export const getFollowing = async (userId: number, viewerId?: number) =>
   getSocialList("id_seguidor", "id_seguido", userId, viewerId);
 
+const PROFILE_RECENT_PHOTOS_LIMIT = 5;
+
 export const getUserProfile = async (
   profileId: number,
   viewerId?: number,
@@ -1224,14 +1226,31 @@ export const getUserProfile = async (
     viewerId != null ? [profileId, viewerId] : [profileId]
   );
 
+  const historyFilterSql = fullHistory
+    ? ""
+    : "AND COALESCE(se.fecha_fin, se.fecha_inicio, se.fecha) >= NOW() - INTERVAL '90 days'";
+
   const trainingsQuery = gymUser
     ? Promise.resolve([])
     : getSessionSummaries(
         `se.usuario_id = $1
           AND se.estado = 'finalizada'
-          ${fullHistory ? "" : "AND COALESCE(se.fecha_fin, se.fecha_inicio, se.fecha) >= NOW() - INTERVAL '90 days'"}`,
+          ${historyFilterSql}`,
         [profileId],
         20,
+        viewerId
+      );
+  // Tira de fotos del perfil: los ultimos entrenamientos con foto, del mas nuevo al mas viejo.
+  // Va aparte de la lista de arriba para no perder fotos de entrenamientos mas viejos que esos 20.
+  const recentPhotosQuery = gymUser
+    ? Promise.resolve([])
+    : getSessionSummaries(
+        `se.usuario_id = $1
+          AND se.estado = 'finalizada'
+          AND NULLIF(TRIM(se.imagen_url), '') IS NOT NULL
+          ${historyFilterSql}`,
+        [profileId],
+        PROFILE_RECENT_PHOTOS_LIMIT,
         viewerId
       );
   const routinesQuery = gymUser
@@ -1243,9 +1262,10 @@ export const getUserProfile = async (
     : Promise.resolve([]);
   const gymProfileQuery = gymUser ? getGymProfile(profileId, "") : Promise.resolve(null);
 
-  const [userResult, trainings, routines, gymProfileRaw] = await Promise.all([
+  const [userResult, trainings, recentPhotos, routines, gymProfileRaw] = await Promise.all([
     userQuery,
     trainingsQuery,
+    recentPhotosQuery,
     routinesQuery,
     gymProfileQuery,
   ]);
@@ -1270,6 +1290,7 @@ export const getUserProfile = async (
     history_limited: viewerId === profileId && !fullHistory,
     history_days: viewerId === profileId && !fullHistory ? 90 : null,
     entrenamientos: trainings,
+    fotos_recientes: recentPhotos,
     rutinas: routines,
     gimnasio_perfil: gimnasioPerfil,
   };

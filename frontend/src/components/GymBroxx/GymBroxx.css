@@ -773,13 +773,16 @@
 /* -------------------------------- Mobile -------------------------------- */
 
 @media (max-width: 767px) {
+  /* En celular abajo esta la barra de navegacion (60px): GymBroxx va arriba de ella
+     para no tapar el boton de Perfil. */
   .gymbroxx {
     right: 12px;
-    bottom: 12px;
+    bottom: calc(60px + env(safe-area-inset-bottom, 0px) + 12px);
   }
 
+  /* Con la barra de "Entrenamiento en curso" (que tambien esta arriba de la navegacion) sube un poco mas. */
   .gymbroxx.is-lifted {
-    bottom: 132px;
+    bottom: calc(60px + env(safe-area-inset-bottom, 0px) + 144px);
   }
 
   .broxx-pill,

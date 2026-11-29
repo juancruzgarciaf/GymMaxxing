@@ -482,7 +482,7 @@ function Perfil({
         selectedDisciplines: [],
       });
     }
-  }, [perfil?.usuario.id, perfil?.is_own_profile]);
+  }, [perfil?.usuario.id, perfil?.is_own_profile, refreshKey]);
 
   useEffect(() => {
     if (!perfil || !perfil.is_own_profile) {
@@ -773,12 +773,47 @@ function Perfil({
     }));
   };
 
+  // La tira de fotos depende de todos los entrenamientos con foto (no solo de los que estan cargados),
+  // asi que cuando cambia o se borra una foto se la pedimos de nuevo al backend.
+  const refreshRecentPhotos = async () => {
+    if (!perfil) {
+      return;
+    }
+
+    try {
+      const res = await fetch(
+        `${API}/users/profile/${encodeURIComponent(perfil.usuario.username)}?viewer_id=${usuario.id}`,
+        { headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined },
+      );
+      if (!res.ok) {
+        return;
+      }
+
+      const data = (await res.json()) as PerfilUsuario;
+      setPerfil((prev) =>
+        prev && prev.usuario.id === data.usuario.id
+          ? { ...prev, fotos_recientes: data.fotos_recientes ?? [] }
+          : prev,
+      );
+    } catch {
+      // Si falla, la tira se actualiza la proxima vez que se cargue el perfil.
+    }
+  };
+
   const handleTrainingUpdated = (training: EntrenamientoResumen) => {
+    const previous = [...(perfil?.fotos_recientes ?? []), ...trainingResults, ...(perfil?.entrenamientos ?? [])].find(
+      (item) => item.id_sesion === training.id_sesion,
+    );
+    const photoChanged = (previous?.imagen_url ?? null) !== (training.imagen_url ?? null);
+
     setPerfil((prev) =>
       prev
         ? {
             ...prev,
             entrenamientos: prev.entrenamientos.map((item) =>
+              item.id_sesion === training.id_sesion ? { ...item, ...training } : item,
+            ),
+            fotos_recientes: prev.fotos_recientes?.map((item) =>
               item.id_sesion === training.id_sesion ? { ...item, ...training } : item,
             ),
           }
@@ -787,19 +822,31 @@ function Perfil({
     setTrainingResults((prev) =>
       prev.map((item) => (item.id_sesion === training.id_sesion ? { ...item, ...training } : item)),
     );
+
+    if (photoChanged) {
+      void refreshRecentPhotos();
+    }
   };
 
   const handleTrainingDeleted = (trainingId: number) => {
+    const hadPhotoInStrip = (perfil?.fotos_recientes ?? []).some((item) => item.id_sesion === trainingId);
+
     setPerfil((prev) =>
       prev
         ? {
             ...prev,
             trainings_count: Math.max(0, prev.trainings_count - 1),
             entrenamientos: prev.entrenamientos.filter((item) => item.id_sesion !== trainingId),
+            fotos_recientes: prev.fotos_recientes?.filter((item) => item.id_sesion !== trainingId),
           }
         : prev,
     );
     setTrainingResults((prev) => prev.filter((item) => item.id_sesion !== trainingId));
+
+    // Al salir una foto de la tira, entra la siguiente mas vieja.
+    if (hadPhotoInStrip) {
+      void refreshRecentPhotos();
+    }
   };
 
   const trainingsToShow =
@@ -835,6 +882,7 @@ function Perfil({
             onOpenFollowing={() => abrirModalSocial("following")}
             onSelectPhoto={(file) => void handleProfilePhoto(file)}
             photoUploading={photoUploading}
+            onOpenTraining={onOpenTraining}
           />
 
           {perfil.is_own_profile && isPro && !profileIsGym ? (

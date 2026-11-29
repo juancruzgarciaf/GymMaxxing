@@ -1817,6 +1817,9 @@ h2 {
   margin: 0 auto;
   padding: 32px 20px 56px;
   display: grid;
+  /* minmax(0, 1fr): un contenido ancho (graficos, tablas) scrollea adentro de su caja
+     en vez de ensanchar toda la pagina en celular. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 
@@ -2255,9 +2258,20 @@ h2 {
   }
 
   .pro-comparison-row {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
     gap: 12px;
     padding: 16px;
+  }
+
+  /* "Graficos mensuales y comparaciones" se salia de la tarjeta en celulares de 360px */
+  .pro-comparison-value {
+    gap: 7px;
+  }
+
+  .pro-comparison-value > span:last-child {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: break-word;
   }
 
   .pro-comparison-row h3 {
@@ -3313,6 +3327,11 @@ small.verified-name {
 }
 
 .profile-modern-header {
+  position: relative;
+  min-width: 0;
+}
+
+.profile-header-body {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 20px;
@@ -4067,6 +4086,10 @@ small.verified-name {
   z-index: 1;
   aspect-ratio: 1;
   min-width: 0;
+  /* Cuando el calendario ocupa todo el ancho (tablet / celular acostado) los dias no se agrandan de mas */
+  width: 100%;
+  max-width: 52px;
+  justify-self: center;
   border: 1px solid rgba(151, 183, 202, 0.1);
   border-radius: 999px;
   background: rgba(16, 34, 56, 0.72);
@@ -4171,6 +4194,37 @@ small.verified-name {
   display: grid;
   gap: 5px;
   margin-top: 4px;
+}
+
+/* Los dias de los costados del calendario abren el cartel hacia adentro:
+   asi no se sale de la pantalla (en celular hacia que toda la pagina se corriera de costado). */
+.calendar-day.tooltip-from-start .calendar-tooltip {
+  left: 0;
+  right: auto;
+  transform: translateY(4px);
+}
+
+.calendar-day.tooltip-from-end .calendar-tooltip {
+  left: auto;
+  right: 0;
+  transform: translateY(4px);
+}
+
+.calendar-day.tooltip-from-start.is-open .calendar-tooltip,
+.calendar-day.tooltip-from-start:focus-within .calendar-tooltip,
+.calendar-day.tooltip-from-end.is-open .calendar-tooltip,
+.calendar-day.tooltip-from-end:focus-within .calendar-tooltip {
+  transform: translateY(0);
+}
+
+.calendar-day.tooltip-from-start .calendar-tooltip::after {
+  left: 18px;
+  right: auto;
+}
+
+.calendar-day.tooltip-from-end .calendar-tooltip::after {
+  left: auto;
+  right: 18px;
 }
 
 .calendar-training-link {
@@ -5418,7 +5472,7 @@ button.discover-module-card:hover,
   }
 
   .panel.two-cols {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .feed-layout {
@@ -5435,7 +5489,7 @@ button.discover-module-card:hover,
   }
 
   .routine-editor-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .profile-banner {
@@ -5532,7 +5586,7 @@ button.discover-module-card:hover,
     justify-content: flex-start;
   }
 
-  .profile-modern-header {
+  .profile-header-body {
     grid-template-columns: 1fr;
     padding: 18px;
   }
@@ -5551,9 +5605,27 @@ button.discover-module-card:hover,
     width: 100%;
   }
 
+  /* Seguidores / Siguiendo / Entrenamientos en una sola fila, como en Hevy o Instagram */
   .profile-modern-stats {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .profile-modern-stats div,
+  .profile-stat-button {
+    min-width: 0;
+    padding: 10px 2px;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .profile-modern-stats span {
+    max-width: 100%;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .gym-schedule-grid,
@@ -5653,7 +5725,7 @@ button.discover-module-card:hover,
   }
 
   .exercise-card-tools {
-    width: 100%;
+    width: calc(100% - 36px);
     max-width: none;
     justify-content: flex-start;
     margin-left: 36px;
@@ -5674,12 +5746,18 @@ button.discover-module-card:hover,
   }
 
   .set-table.execution-mode.repsOnly .set-table-head,
-  .set-table.execution-mode.repsOnly .set-row,
+  .set-table.execution-mode.repsOnly .set-row {
+    grid-template-columns: 115px minmax(0, 1fr) minmax(0, 1fr) 42px 42px;
+  }
+
   .set-table.execution-mode.timed .set-table-head,
-  .set-table.execution-mode.timed .set-row,
+  .set-table.execution-mode.timed .set-row {
+    grid-template-columns: 115px minmax(0, 1fr) minmax(0, 1.3fr) 42px 42px;
+  }
+
   .set-table.execution-mode.cardio .set-table-head,
   .set-table.execution-mode.cardio .set-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: 115px minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.4fr) 42px 42px;
   }
 
   .exercise-summary-grid {
@@ -6723,6 +6801,147 @@ button.discover-module-card:hover,
   font-weight: 700;
 }
 
+/* =========================================================
+   Perfil: tira con las fotos de los ultimos entrenamientos.
+   La mas nueva entra por la izquierda y la mas vieja sale por la derecha:
+   5 fotos en pantalla grande y 4 en celular.
+   ========================================================= */
+.profile-modern-header.has-photo-strip {
+  --profile-card-bg: #050c16;
+}
+
+:root[data-theme="light"] .profile-modern-header.has-photo-strip {
+  --profile-card-bg: #ffffff;
+}
+
+.profile-photo-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  overflow: hidden;
+  border-radius: 23px 23px 0 0;
+}
+
+.profile-photo-strip-item {
+  position: relative;
+  display: block;
+  min-width: 0;
+  aspect-ratio: 1 / 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: #0b1726;
+  cursor: pointer;
+}
+
+.profile-photo-strip-item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition:
+    transform 0.25s ease,
+    filter 0.25s ease;
+}
+
+.profile-photo-strip-item:hover img {
+  transform: scale(1.04);
+  filter: brightness(1.08);
+}
+
+.profile-photo-strip-item:focus-visible {
+  outline: 3px solid #5aa9ff;
+  outline-offset: -3px;
+}
+
+.profile-photo-strip-item:disabled,
+.profile-photo-strip-item.is-empty {
+  cursor: default;
+}
+
+.profile-photo-strip-item.is-empty {
+  background: linear-gradient(145deg, #0b1726 0%, #08111d 100%);
+}
+
+:root[data-theme="light"] .profile-photo-strip-item {
+  background: #e7edf3;
+}
+
+:root[data-theme="light"] .profile-photo-strip-item.is-empty {
+  background: linear-gradient(145deg, #eef2f6 0%, #e4eaf0 100%);
+}
+
+.has-photo-strip .profile-header-body {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding-top: 0;
+}
+
+/* La foto de perfil queda montada sobre la tira, como en Hevy */
+.has-photo-strip .profile-photo-shell {
+  position: relative;
+  z-index: 1;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 14px;
+  margin-top: -58px;
+}
+
+.has-photo-strip .profile-modern-avatar {
+  width: 116px;
+  height: 116px;
+  flex: 0 0 auto;
+  font-size: 2.4rem;
+  box-shadow:
+    0 0 0 6px var(--profile-card-bg),
+    0 16px 36px rgba(0, 0, 0, 0.35);
+}
+
+.has-photo-strip .profile-photo-hint {
+  padding-bottom: 10px;
+}
+
+@media (max-width: 767px) {
+  .profile-photo-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .profile-photo-strip > :nth-child(n + 5) {
+    display: none;
+  }
+
+  .has-photo-strip .profile-photo-shell {
+    margin-top: -44px;
+    gap: 12px;
+  }
+
+  .has-photo-strip .profile-modern-avatar {
+    width: 88px;
+    height: 88px;
+    font-size: 1.9rem;
+    box-shadow:
+      0 0 0 5px var(--profile-card-bg),
+      0 12px 28px rgba(0, 0, 0, 0.32);
+  }
+
+  .has-photo-strip .profile-photo-hint {
+    padding-bottom: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-photo-strip-item img {
+    transition: none;
+  }
+
+  .profile-photo-strip-item:hover img {
+    transform: none;
+  }
+}
+
 .training-cover-image,
 .training-detail-cover {
   width: 100%;
@@ -6994,7 +7213,7 @@ button.discover-module-card:hover,
 
 @media (max-width: 1050px) {
   .panel.two-cols.rutinas-main-panels {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -8092,4 +8311,292 @@ button.discover-module-card:hover,
   white-space: pre-wrap;
   word-break: break-word;
   opacity: 0.85;
+}
+
+/* =========================================================
+   Celular: tabla de series (entrenamiento y editor de rutinas)
+   En pantallas de 360-430px la tabla tenia columnas fijas que sumaban
+   mas que el ancho del telefono y la pagina entera se corria de costado.
+   ========================================================= */
+.set-type-short {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .exercise-card {
+    padding: 10px;
+  }
+
+  .set-table:not(.readonly-table) {
+    padding: 6px;
+    gap: 6px;
+  }
+
+  .set-table:not(.readonly-table) .set-table-head,
+  .set-table:not(.readonly-table) .set-row {
+    grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr) 30px;
+    gap: 4px;
+  }
+
+  .set-table.execution-mode .set-table-head,
+  .set-table.execution-mode .set-row {
+    grid-template-columns: 40px minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) 30px 32px;
+  }
+
+  .set-table.execution-mode.repsOnly .set-table-head,
+  .set-table.execution-mode.repsOnly .set-row {
+    grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr) 30px 32px;
+  }
+
+  .set-table.execution-mode.timed .set-table-head,
+  .set-table.execution-mode.timed .set-row {
+    grid-template-columns: 40px minmax(0, 0.8fr) minmax(0, 1.6fr) 30px 32px;
+  }
+
+  .set-table.execution-mode.cardio .set-table-head,
+  .set-table.execution-mode.cardio .set-row {
+    grid-template-columns: 40px minmax(0, 0.9fr) minmax(0, 0.8fr) minmax(0, 1.3fr) 30px 32px;
+  }
+
+  .serie-time-inputs {
+    gap: 3px;
+  }
+
+  .serie-timer-control {
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .serie-timer-control span {
+    min-width: 0;
+    font-size: 13px;
+  }
+
+  .serie-timer-control .btn.tiny {
+    padding: 5px 6px;
+  }
+
+  .set-table:not(.readonly-table) .set-table-head {
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+
+  .set-row .field.compact {
+    min-width: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .set-row .btn.tiny {
+    min-width: 0;
+    padding: 6px 0;
+  }
+
+  .previous-set-chip {
+    min-width: 0;
+    font-size: 11px;
+    line-height: 1.15;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
+  /* Columna "Set": numero (o W/D/F) y el select invisible encima para cambiar el tipo */
+  .set-type-wrap {
+    position: relative;
+    min-height: 34px;
+  }
+
+  .set-type-wrap .set-type-select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .set-type-wrap .set-order-badge {
+    display: none;
+  }
+
+  .set-type-short {
+    display: grid;
+    place-items: center;
+    min-width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: rgba(90, 169, 255, 0.1);
+    color: #d7e5ee;
+    font-size: 13px;
+    font-weight: 800;
+    pointer-events: none;
+  }
+
+  .set-type-short.warmup {
+    color: #f5be3e;
+  }
+
+  .set-type-short.dropset {
+    color: #63b3ff;
+  }
+
+  .set-type-short.failure {
+    color: #ff6875;
+  }
+
+  .set-type-wrap:focus-within .set-type-short {
+    box-shadow: 0 0 0 2px #5aa9ff;
+  }
+
+  /* Cabecera del ejercicio: titulo al lado de la foto y descanso + borrar en una sola fila */
+  .exercise-card-head-with-tools .exercise-title-block {
+    flex: 1 1 0;
+  }
+
+  .exercise-card-head-with-tools .exercise-card-tools {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* Biblioteca de ejercicios: que el boton "+" no quede cortado */
+  .library-item > div:not([class]) {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .library-item .exercise-media {
+    flex-basis: 56px;
+  }
+
+  .library-item .exercise-media-image,
+  .library-item .exercise-media-placeholder {
+    width: 56px;
+    height: 48px;
+    border-radius: 10px;
+  }
+
+  :root[data-theme="light"] .set-type-short {
+    background: #eef4fb;
+    color: #111827;
+  }
+
+  :root[data-theme="light"] .set-type-short.warmup {
+    color: #b45309;
+  }
+
+  :root[data-theme="light"] .set-type-short.dropset {
+    color: #1d4ed8;
+  }
+
+  :root[data-theme="light"] .set-type-short.failure {
+    color: #b91c1c;
+  }
+}
+
+@media (max-width: 359px) {
+  .profile-modern-stats div,
+  .profile-stat-button {
+    padding: 10px 0;
+  }
+
+  .profile-modern-stats span {
+    font-size: 10px;
+  }
+}
+
+/* Detalle de un entrenamiento en celular: la regla general de la tabla de series (de arriba)
+   le pisaba las columnas y "Trofeos" quedaba en otra fila. Los trofeos pasan abajo, a lo ancho. */
+@media (max-width: 760px) {
+  .detail-readonly-table .detail-series-grid {
+    grid-template-columns: minmax(44px, 0.7fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .detail-readonly-table .detail-series-grid.repsOnly,
+  .detail-readonly-table .detail-series-grid.timed {
+    grid-template-columns: minmax(44px, 0.7fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .detail-readonly-table .detail-series-grid.cardio {
+    grid-template-columns: minmax(44px, 0.7fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .detail-readonly-table .set-table-head.detail-series-grid > span:last-child {
+    display: none;
+  }
+
+  .detail-readonly-table .series-trophy-cell {
+    grid-column: 1 / -1;
+  }
+
+  .detail-readonly-table .series-trophy-cell:empty {
+    display: none;
+  }
+
+  /* Duracion / Volumen / Series / Ejercicios en 2 columnas en vez de una abajo de la otra */
+  .metrics-row.detail-metrics-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Tendencias en celular: categorias mas compactas (2 por fila, sin subtitulo) para que el
+   ranking elegido quede a la vista; el ranking deja lugar arriba para la barra fija. */
+.trend-panel {
+  scroll-margin-top: 72px;
+}
+
+@media (max-width: 560px) {
+  .trend-switcher {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .trend-tab {
+    min-height: 0;
+    padding: 11px 12px;
+  }
+
+  .trend-tab span {
+    font-size: 0.92rem;
+    line-height: 1.2;
+  }
+
+  .trend-tab small {
+    display: none;
+  }
+
+  .trend-tab.active {
+    transform: none;
+  }
+}
+
+/* Gimnasios cercanos en celular: el boton "Buscar en esta zona" va abajo del texto
+   (al lado dejaba el titulo y la descripcion en una columna muy angosta). */
+@media (max-width: 560px) {
+  .gyms-title-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .gyms-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* Editor del perfil de gimnasio en celular: los campos de horario (apertura / cierre)
+   ensanchaban la seccion unos pixeles mas que la pantalla y se cortaba el borde derecho. */
+@media (max-width: 560px) {
+  .gym-profile-editor,
+  .gym-public-profile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gym-time-row .field {
+    flex: 1 1 0;
+    min-width: 0;
+  }
 }

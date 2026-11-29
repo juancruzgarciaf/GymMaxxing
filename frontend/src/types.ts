@@ -346,5 +346,7 @@ export type PerfilUsuario = {
   history_limited?: boolean;
   history_days?: number | null;
   entrenamientos: EntrenamientoResumen[];
+  /** Ultimos entrenamientos con foto (max 5), del mas nuevo al mas viejo. */
+  fotos_recientes?: EntrenamientoResumen[];
   rutinas?: RoutinePostSummary[];
 };

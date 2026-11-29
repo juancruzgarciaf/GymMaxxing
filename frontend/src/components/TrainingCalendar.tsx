@@ -174,17 +174,20 @@ function TrainingCalendar({ trainings, onOpenTraining }: TrainingCalendarProps) 
       </div>
 
       <div className="calendar-grid">
-        {calendarDays.map((day) => {
+        {calendarDays.map((day, index) => {
           const hasTraining = day.trainings.length > 0;
           const primaryTraining = day.trainings[0];
           const isTooltipOpen = hoveredDay === day.key;
+          // Los dias de los costados abren el cartel hacia adentro para que no se salga de la pantalla.
+          const weekColumn = index % 7;
+          const tooltipAlign = weekColumn <= 1 ? "tooltip-from-start" : weekColumn >= 5 ? "tooltip-from-end" : "";
 
           return (
             <div
               key={day.key}
               className={`calendar-day ${day.inMonth ? "" : "outside"} ${hasTraining ? "has-training" : ""} ${
                 isTooltipOpen ? "is-open" : ""
-              }`}
+              } ${tooltipAlign}`}
               onMouseEnter={() => {
                 if (hasTraining) {
                   openTooltip(day.key);

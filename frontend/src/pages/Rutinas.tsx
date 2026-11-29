@@ -18,6 +18,7 @@ import ExerciseMedia from "../components/ExerciseMedia";
 import MusicaChips from "../components/MusicaChips";
 import MusicaEditor from "../components/MusicaEditor";
 import { guardarPlaylistRutina, playlistDesdeCampos, type MusicaPlaylist } from "../lib/musica";
+import { setTypeShortLabel } from "../lib/setTypeShort";
 
 type Rutina = {
   id_rutina: number;
@@ -2253,6 +2254,9 @@ function Rutinas({
                             {serie.tipo === "serie" && (
                               <span className="set-order-badge">{numeroSerie}</span>
                             )}
+                            <span className={`set-type-short ${serie.tipo}`} aria-hidden="true">
+                              {setTypeShortLabel(serie.tipo, numeroSerie)}
+                            </span>
                           </div>
                           <input
                             className="field compact"
@@ -2555,6 +2559,9 @@ function Rutinas({
                             {serie.tipo === "serie" && (
                               <span className="set-order-badge">{numeroSerie}</span>
                             )}
+                            <span className={`set-type-short ${serie.tipo}`} aria-hidden="true">
+                              {setTypeShortLabel(serie.tipo, numeroSerie)}
+                            </span>
                           </div>
                           <input
                             className="field compact"
