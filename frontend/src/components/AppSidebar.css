@@ -687,6 +687,41 @@
   }
 }
 
+/* Telefonos angostos: con la etiqueta del plan PRO la barra de arriba no entraba en 360px */
+@media (max-width: 400px) {
+  .mobile-topbar {
+    gap: 6px;
+  }
+
+  .mobile-brand {
+    gap: 7px;
+  }
+
+  .mobile-brand-word {
+    font-size: 1.05rem;
+  }
+
+  .mobile-icon-btn {
+    width: 38px;
+  }
+}
+
+/* Telefonos muy angostos (320-359px): la barra de arriba no entraba y corria la pagina de costado */
+@media (max-width: 359px) {
+  .mobile-topbar {
+    padding: 0 6px 0 10px;
+  }
+
+  .mobile-brand-word {
+    display: none;
+  }
+
+  .mobile-icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .app-sidebar,
   .side-item-text,

@@ -10,6 +10,7 @@ import TrashIcon from "../components/TrashIcon";
 import DurationInput from "../components/DurationInput";
 import ExerciseMedia from "../components/ExerciseMedia";
 import MusicaEditor from "../components/MusicaEditor";
+import { setTypeShortLabel } from "../lib/setTypeShort";
 import {
   guardarMusicaSesion,
   guardarPlaylistRutina,
@@ -317,7 +318,9 @@ const formatSerieAnterior = (serie: SerieAnterior, mode: ExerciseInputMode) => {
     return "-";
   }
 
-  const peso = serie.peso == null ? "0" : String(serie.peso);
+  // El peso llega como "60.00" desde la base: lo mostramos como "60" para que entre en la columna.
+  const pesoNumero = serie.peso == null ? 0 : Number(serie.peso);
+  const peso = Number.isFinite(pesoNumero) ? String(pesoNumero) : String(serie.peso);
   return `${peso}x${serie.repeticiones}`;
 };
 
@@ -2235,6 +2238,9 @@ function Entrenamiento({
                               {serie.tipo === "serie" ? (
                                 <span className="set-order-badge">{numeroSerie}</span>
                               ) : null}
+                              <span className={`set-type-short ${serie.tipo}`} aria-hidden="true">
+                                {setTypeShortLabel(serie.tipo, numeroSerie)}
+                              </span>
                             </div>
                             {serieAnterior && serieAnteriorLabel !== "-" ? (
                               <button
