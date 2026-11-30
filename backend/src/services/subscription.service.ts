@@ -336,9 +336,9 @@ export const processPaymentNotification = async (
        RETURNING 1
      )
      UPDATE suscripcion
-     SET estado = $1,
+     SET estado = $1::varchar,
          mp_payment_id = $2,
-         fecha_inicio = CASE WHEN $1 = 'active' THEN COALESCE(fecha_inicio, NOW()) ELSE fecha_inicio END,
+         fecha_inicio = CASE WHEN $1::varchar = 'active' THEN COALESCE(fecha_inicio, NOW()) ELSE fecha_inicio END,
          fecha_fin = NULL,
          fecha_actualizacion = NOW()
      WHERE id_suscripcion = $3 AND EXISTS (SELECT 1 FROM evento)`,
@@ -384,12 +384,12 @@ export const processPreapprovalNotification = async (
        RETURNING 1
      )
      UPDATE suscripcion
-     SET estado = CASE WHEN $1 = 'pending' AND $6::boolean AND estado = 'active'
-                       THEN estado ELSE $1 END,
+     SET estado = CASE WHEN $1::varchar = 'pending' AND $6::boolean AND estado = 'active'
+                       THEN estado ELSE $1::varchar END,
          mp_preapproval_id = $2,
-         fecha_inicio = CASE WHEN $1 = 'active' THEN COALESCE(fecha_inicio, NOW()) ELSE fecha_inicio END,
+         fecha_inicio = CASE WHEN $1::varchar = 'active' THEN COALESCE(fecha_inicio, NOW()) ELSE fecha_inicio END,
          fecha_fin = NULL,
-         fecha_cancelacion = CASE WHEN $1 = 'cancelled' THEN NOW() ELSE fecha_cancelacion END,
+         fecha_cancelacion = CASE WHEN $1::varchar = 'cancelled' THEN NOW() ELSE fecha_cancelacion END,
          fecha_actualizacion = NOW()
      WHERE id_suscripcion = $3 AND EXISTS (SELECT 1 FROM evento)`,
     [
@@ -459,7 +459,11 @@ export const reconcileUserSubscription = async (userId: number) => {
         }
       }
       if (await isUserPro(userId)) return getUserSubscription(userId);
-    } catch {
+    } catch (error) {
+      console.error(
+        `ERROR RECONCILIANDO suscripcion ${subscription.id_suscripcion} (${subscription.plan}):`,
+        error,
+      );
       failed = true;
     }
   }
