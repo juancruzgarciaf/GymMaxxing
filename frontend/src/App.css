@@ -5297,6 +5297,16 @@ button.discover-module-card:hover,
   align-items: start;
 }
 
+/* Leaflet pone z-index altos a sus capas internas (tiles 200, marcadores 600, controles 1000).
+   Sin un stacking context propio, cualquier mapa se dibuja por encima de la barra lateral
+   expandida, el drawer de notificaciones, los modales y la barra inferior en mobile.
+   Con isolation el mapa queda encapsulado y respeta el orden del resto de la app.
+   Aplica a todos los mapas: Gimnasios cercanos y el editor de ubicacion del gimnasio. */
+.leaflet-container {
+  isolation: isolate;
+  z-index: 0;
+}
+
 .gyms-map-shell {
   border: 1px solid rgba(151, 183, 202, 0.14);
   border-radius: 18px;
