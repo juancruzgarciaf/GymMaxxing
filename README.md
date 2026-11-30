@@ -103,6 +103,7 @@ Se deployan dos proyectos de Vercel desde este mismo repo; la base de datos y el
 - En Vercel no hay disco: las fotos tienen que ir al bucket (`BUCKET_*`). Las imágenes de ejercicios del repo se suben una vez con `node scripts/subir-ejercicios-al-bucket.js --apply`.
 - Usar siempre los dominios de producción (`*.vercel.app` fijos), no los de preview, para Mercado Pago y Google.
 - Las funciones de Vercel aceptan hasta 4.5 MB por request: una foto más pesada falla al subirse.
+- Gemini y mails: en el proyecto del backend cargar `GEMINI_API_KEY`, `MAIL_ENABLED=true`, `MAIL_USER` (cuenta de Gmail) y `MAIL_PASS` (contraseña de aplicación). Antes de cargarlas en Vercel se pueden probar en local con `npm run check:integraciones -- tu_mail@gmail.com` desde `backend/`. Después de cambiar variables en Vercel hay que hacer **Redeploy** para que las tome.
 
 ##  Arquitectura
 

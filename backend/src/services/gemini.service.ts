@@ -9,9 +9,20 @@ export type GeminiConfig = {
 
 let geminiClient: GoogleGenAI | null = null;
 
+// Valores de ejemplo del .env.example: si quedaron cargados, Gemini no esta configurado.
+const PLACEHOLDER_PREFIXES = ["tu_", "your_", "xxx", "changeme"];
+
+const isPlaceholder = (value: string) =>
+  PLACEHOLDER_PREFIXES.some((prefix) => value.toLowerCase().startsWith(prefix));
+
 const readOptionalEnv = (key: string) => {
   const value = process.env[key];
-  return typeof value === "string" && value.trim() ? value.trim() : null;
+  if (typeof value !== "string" || !value.trim()) {
+    return null;
+  }
+
+  const trimmed = value.trim();
+  return isPlaceholder(trimmed) ? null : trimmed;
 };
 
 export const isGeminiConfigured = () => Boolean(readOptionalEnv("GEMINI_API_KEY"));

@@ -19,7 +19,7 @@ const isMailEnabled = () => {
 const readEnvValue = (...keys: string[]) => {
   for (const key of keys) {
     const value = process.env[key]?.trim();
-    if (value) {
+    if (value && !value.toLowerCase().startsWith("tu_")) {
       return value;
     }
   }
@@ -30,7 +30,7 @@ const readEnvValue = (...keys: string[]) => {
 const getSmtpPort = () => {
   const raw = readEnvValue("MAIL_PORT", "SMTP_PORT");
   if (!raw) {
-    return null;
+    return isGmailUser(getMailUser()) ? 587 : null;
   }
 
   const parsed = Number(raw);
@@ -42,12 +42,25 @@ const getSmtpSecure = () => {
   return value === "1" || value === "true" || value === "yes";
 };
 
+const isGmailUser = (user: string | null) =>
+  Boolean(user && /@(gmail|googlemail)\.com$/i.test(user));
+
+// Gmail reemplaza el remitente por la cuenta autenticada, asi que si no hay
+// MAIL_FROM (o es una direccion inventada) se usa la propia cuenta.
 const getMailFrom = () => {
   const value = readEnvValue("MAIL_FROM");
-  return value || null;
+  const user = getMailUser();
+
+  if (value && !/\.local>?$/i.test(value)) {
+    return value;
+  }
+
+  return user ? `GymMaxxing <${user}>` : null;
 };
 
-const getMailHost = () => readEnvValue("MAIL_HOST", "SMTP_HOST");
+// Con una cuenta de Gmail alcanza con MAIL_USER y MAIL_PASS: host y puerto se completan solos.
+const getMailHost = () =>
+  readEnvValue("MAIL_HOST", "SMTP_HOST") ?? (isGmailUser(getMailUser()) ? "smtp.gmail.com" : null);
 
 const getMailUser = () => readEnvValue("MAIL_USER", "SMTP_USER", "GMAIL_USER");
 

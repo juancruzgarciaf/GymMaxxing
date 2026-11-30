@@ -4,7 +4,8 @@
   "description": "Aplicación web para registro y seguimiento de entrenamientos de gimnasio.",
   "main": "index.js",
   "scripts": {
-    "dev": "ts-node-dev src/index.ts"
+    "dev": "ts-node-dev src/index.ts",
+    "check:integraciones": "node scripts/check-integraciones.js"
   },
   "repository": {
     "type": "git",
