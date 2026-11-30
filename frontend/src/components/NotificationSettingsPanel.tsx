@@ -1,6 +1,8 @@
-import { useEffect, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { NotificationPreferences } from "../types";
 import { API_URL } from "../lib/api";
+import { stagger } from "../lib/gm";
+import GmIcon, { type GmIconName } from "./gm/GmIcon";
 
 const API = API_URL;
 
@@ -18,9 +20,30 @@ type EditablePreferences = Pick<
   | "notificar_nuevo_seguidor"
 >;
 
-const toEditablePreferences = (
-  preferences: NotificationPreferences
-): EditablePreferences => ({
+type EventKey = "notificar_like_entrenamiento" | "notificar_comentario_entrenamiento" | "notificar_nuevo_seguidor";
+
+const EVENTS: Array<{ key: EventKey; icon: GmIconName; title: string; description: string }> = [
+  {
+    key: "notificar_like_entrenamiento",
+    icon: "heart",
+    title: "Likes en tus entrenamientos",
+    description: "Cuando alguien banca una de tus sesiones.",
+  },
+  {
+    key: "notificar_comentario_entrenamiento",
+    icon: "comment",
+    title: "Comentarios",
+    description: "Cuando alguien comenta uno de tus entrenamientos.",
+  },
+  {
+    key: "notificar_nuevo_seguidor",
+    icon: "userPlus",
+    title: "Nuevos seguidores",
+    description: "Cuando otro usuario empieza a seguirte.",
+  },
+];
+
+const toEditablePreferences = (preferences: NotificationPreferences): EditablePreferences => ({
   recibir_en_app: preferences.recibir_en_app,
   recibir_por_email: preferences.recibir_por_email,
   notificar_like_entrenamiento: preferences.notificar_like_entrenamiento,
@@ -28,26 +51,31 @@ const toEditablePreferences = (
   notificar_nuevo_seguidor: preferences.notificar_nuevo_seguidor,
 });
 
-function NotificationSettingsPanel({
-  authToken,
-  onAuthExpired,
-}: NotificationSettingsPanelProps) {
+const readError = async (res: Response, fallback: string) => {
+  try {
+    const data = (await res.json()) as { error?: string };
+    return data.error || fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+function NotificationSettingsPanel({ authToken, onAuthExpired }: NotificationSettingsPanelProps) {
   const [preferences, setPreferences] = useState<NotificationPreferences | null>(null);
   const [draft, setDraft] = useState<EditablePreferences | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [testState, setTestState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [testMessage, setTestMessage] = useState("");
 
   useEffect(() => {
     if (!success) {
       return;
     }
 
-    const timer = window.setTimeout(() => {
-      setSuccess("");
-    }, 2800);
-
+    const timer = window.setTimeout(() => setSuccess(""), 2800);
     return () => window.clearTimeout(timer);
   }, [success]);
 
@@ -55,7 +83,7 @@ function NotificationSettingsPanel({
     if (!authToken) {
       setPreferences(null);
       setDraft(null);
-      setError("No hay sesion activa.");
+      setError("No hay sesión activa.");
       setLoading(false);
       return;
     }
@@ -68,12 +96,8 @@ function NotificationSettingsPanel({
         setError("");
 
         const res = await fetch(`${API}/notificaciones/preferences`, {
-          headers: {
-            Authorization: `Bearer ${authToken}`,
-          },
+          headers: { Authorization: `Bearer ${authToken}` },
         });
-
-        const data = (await res.json()) as NotificationPreferences | { error?: string };
 
         if (res.status === 401) {
           onAuthExpired();
@@ -81,27 +105,17 @@ function NotificationSettingsPanel({
         }
 
         if (!res.ok) {
-          throw new Error(
-            "error" in data
-              ? data.error || "No se pudieron cargar las preferencias"
-              : "No se pudieron cargar las preferencias"
-          );
+          throw new Error(await readError(res, "No se pudieron cargar tus preferencias"));
         }
 
-        if (cancelled) {
-          return;
+        const nextPreferences = (await res.json()) as NotificationPreferences;
+        if (!cancelled) {
+          setPreferences(nextPreferences);
+          setDraft(toEditablePreferences(nextPreferences));
         }
-
-        const nextPreferences = data as NotificationPreferences;
-        setPreferences(nextPreferences);
-        setDraft(toEditablePreferences(nextPreferences));
       } catch (err) {
         if (!cancelled) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "No se pudieron cargar las preferencias"
-          );
+          setError(err instanceof Error ? err.message : "No se pudieron cargar tus preferencias");
         }
       } finally {
         if (!cancelled) {
@@ -117,12 +131,17 @@ function NotificationSettingsPanel({
     };
   }, [authToken, onAuthExpired]);
 
-  const handleToggle =
-    (field: keyof EditablePreferences) => (event: ChangeEvent<HTMLInputElement>) => {
-      const checked = event.target.checked;
-      setDraft((prev) => (prev ? { ...prev, [field]: checked } : prev));
-      setSuccess("");
-    };
+  const savedDraft = useMemo(() => (preferences ? toEditablePreferences(preferences) : null), [preferences]);
+  const dirty = Boolean(
+    draft &&
+      savedDraft &&
+      (Object.keys(draft) as Array<keyof EditablePreferences>).some((key) => draft[key] !== savedDraft[key])
+  );
+
+  const setField = (field: keyof EditablePreferences, value: boolean) => {
+    setDraft((prev) => (prev ? { ...prev, [field]: value } : prev));
+    setSuccess("");
+  };
 
   const handleSave = async () => {
     if (!authToken || !draft) {
@@ -143,7 +162,39 @@ function NotificationSettingsPanel({
         body: JSON.stringify(draft),
       });
 
-      const data = (await res.json()) as NotificationPreferences | { error?: string };
+      if (res.status === 401) {
+        onAuthExpired();
+        return;
+      }
+
+      if (!res.ok) {
+        throw new Error(await readError(res, "No se pudieron guardar tus preferencias"));
+      }
+
+      const updatedPreferences = (await res.json()) as NotificationPreferences;
+      setPreferences(updatedPreferences);
+      setDraft(toEditablePreferences(updatedPreferences));
+      setSuccess("Listo, guardamos tus preferencias.");
+      setTestState("idle");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudieron guardar tus preferencias");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSendTest = async () => {
+    if (!authToken) {
+      return;
+    }
+
+    try {
+      setTestState("sending");
+      setTestMessage("");
+      const res = await fetch(`${API}/notificaciones/test-email`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
 
       if (res.status === 401) {
         onAuthExpired();
@@ -151,142 +202,197 @@ function NotificationSettingsPanel({
       }
 
       if (!res.ok) {
-        throw new Error(
-          "error" in data
-            ? data.error || "No se pudieron guardar las preferencias"
-            : "No se pudieron guardar las preferencias"
-        );
+        throw new Error(await readError(res, "No pudimos mandar el mail de prueba"));
       }
 
-      const updatedPreferences = data as NotificationPreferences;
-      setPreferences(updatedPreferences);
-      setDraft(toEditablePreferences(updatedPreferences));
-      setSuccess("Preferencias guardadas");
+      setTestState("sent");
+      setTestMessage(`Te mandamos un mail a ${preferences?.email ?? "tu casilla"}. Fijate también en spam.`);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "No se pudieron guardar las preferencias"
-      );
-    } finally {
-      setSaving(false);
+      setTestState("error");
+      setTestMessage(err instanceof Error ? err.message : "No pudimos mandar el mail de prueba");
     }
   };
 
-  const emailAvailable = Boolean(preferences?.email_disponible);
-  const appNotificationsEnabled = draft?.recibir_en_app ?? false;
+  if (loading) {
+    return (
+      <div className="gm-settings-stack" aria-busy="true">
+        <div className="gm-skeleton" style={{ height: 180 }} />
+        <div className="gm-skeleton" style={{ height: 240 }} />
+      </div>
+    );
+  }
+
+  if (!preferences || !draft) {
+    return error ? (
+      <p className="gm-notice error" role="alert">
+        <GmIcon name="info" />
+        {error}
+      </p>
+    ) : null;
+  }
+
+  const emailAvailable = Boolean(preferences.email_disponible);
+  const anyChannelOn = draft.recibir_en_app || draft.recibir_por_email;
+  const canSendTest = preferences.recibir_por_email && emailAvailable && !dirty;
 
   return (
-    <section className="settings-card notification-settings-card">
-      <div className="settings-card-head">
-        <span>Notificaciones</span>
-        <p>Activa o desactiva tus avisos internos y deja listo el canal por correo.</p>
-      </div>
-
-      {loading ? <p className="helper-text">Cargando preferencias...</p> : null}
-      {error ? <p className="status error">{error}</p> : null}
-      {success ? <p className="status ok">{success}</p> : null}
-
-      {!loading && preferences && draft ? (
-        <>
-          <div className="settings-info-grid">
-            <article className="settings-info-item">
-              <small>Email asociado</small>
-              <strong>{preferences.email || "No disponible"}</strong>
-            </article>
-            <article className="settings-info-item">
-              <small>Email disponible</small>
-              <strong>{preferences.email_disponible ? "Si" : "No"}</strong>
-            </article>
-            <article className="settings-info-item">
-              <small>Cuenta Google</small>
-              <strong>{preferences.google_vinculado ? "Vinculada" : "No vinculada"}</strong>
-            </article>
+    <>
+      <section className="gm-surface gm-reveal" style={stagger(3)} aria-labelledby="gm-channels-title">
+        <div className="gm-surface-head">
+          <div>
+            <h2 id="gm-channels-title">¿Por dónde te avisamos?</h2>
+            <p>Podés recibir los avisos dentro de GymMaxxing, por mail o en los dos lados.</p>
           </div>
+        </div>
 
-          <div className="settings-toggle-list">
-            <label className="settings-toggle-row">
-              <div>
-                <strong>Recibir notificaciones dentro de la app</strong>
-                <p>Silencia o habilita todos los avisos internos del sistema.</p>
-              </div>
+        <div className="gm-channels">
+          <label className={`gm-channel ${draft.recibir_en_app ? "on" : ""}`}>
+            <span className="gm-icon-badge">
+              <GmIcon name="bell" />
+            </span>
+            <span className="gm-channel-copy">
+              <strong>En la app</strong>
+              <small>Te aparecen en la campanita, con el contador de no leídas.</small>
+            </span>
+            <span className="gm-switch">
               <input
                 type="checkbox"
                 checked={draft.recibir_en_app}
-                onChange={handleToggle("recibir_en_app")}
+                onChange={(event) => setField("recibir_en_app", event.target.checked)}
+                aria-label="Recibir avisos en la app"
               />
-            </label>
+              <span />
+            </span>
+          </label>
 
-            <label className={`settings-toggle-row ${!emailAvailable ? "disabled" : ""}`}>
-              <div>
-                <strong>Recibir notificaciones por correo</strong>
-                <p>
-                  {emailAvailable
-                    ? "Queda preparado para la etapa de envios por email."
-                    : "Necesitas un email asociado para habilitar esta opcion."}
-                </p>
-              </div>
+          <label className={`gm-channel ${draft.recibir_por_email ? "on" : ""} ${!emailAvailable ? "disabled" : ""}`}>
+            <span className="gm-icon-badge">
+              <GmIcon name="mail" />
+            </span>
+            <span className="gm-channel-copy">
+              <strong>Por mail</strong>
+              <small>
+                {emailAvailable
+                  ? <>Llegan a <b>{preferences.email}</b> apenas pasa algo.</>
+                  : "Necesitás un mail asociado a tu cuenta para activarlo."}
+              </small>
+            </span>
+            <span className="gm-switch">
               <input
                 type="checkbox"
                 checked={draft.recibir_por_email}
                 disabled={!emailAvailable}
-                onChange={handleToggle("recibir_por_email")}
+                onChange={(event) => setField("recibir_por_email", event.target.checked)}
+                aria-label="Recibir avisos por mail"
               />
-            </label>
+              <span />
+            </span>
+          </label>
+        </div>
 
-            <label className={`settings-toggle-row ${!appNotificationsEnabled ? "disabled" : ""}`}>
-              <div>
-                <strong>Notificar likes en entrenamientos</strong>
-                <p>Cuando alguien le da like a uno de tus entrenamientos.</p>
-              </div>
-              <input
-                type="checkbox"
-                checked={draft.notificar_like_entrenamiento}
-                disabled={!appNotificationsEnabled}
-                onChange={handleToggle("notificar_like_entrenamiento")}
-              />
-            </label>
-
-            <label className={`settings-toggle-row ${!appNotificationsEnabled ? "disabled" : ""}`}>
-              <div>
-                <strong>Notificar comentarios en entrenamientos</strong>
-                <p>Cuando alguien comenta uno de tus entrenamientos.</p>
-              </div>
-              <input
-                type="checkbox"
-                checked={draft.notificar_comentario_entrenamiento}
-                disabled={!appNotificationsEnabled}
-                onChange={handleToggle("notificar_comentario_entrenamiento")}
-              />
-            </label>
-
-            <label className={`settings-toggle-row ${!appNotificationsEnabled ? "disabled" : ""}`}>
-              <div>
-                <strong>Notificar nuevos seguidores</strong>
-                <p>Cuando otro usuario empieza a seguirte.</p>
-              </div>
-              <input
-                type="checkbox"
-                checked={draft.notificar_nuevo_seguidor}
-                disabled={!appNotificationsEnabled}
-                onChange={handleToggle("notificar_nuevo_seguidor")}
-              />
-            </label>
-          </div>
-
-          <div className="settings-actions">
+        {emailAvailable ? (
+          <div className="gm-test-mail">
+            <div>
+              <strong>Probá que te llegue</strong>
+              <small>
+                {canSendTest
+                  ? "Te mandamos un mail de prueba ahora mismo."
+                  : dirty
+                    ? "Guardá los cambios para poder mandar la prueba."
+                    : "Activá los avisos por mail y guardá para probarlo."}
+              </small>
+            </div>
             <button
               type="button"
-              className="settings-action-btn theme-action-btn"
-              onClick={handleSave}
-              disabled={saving}
+              className="gm-btn ghost small"
+              onClick={() => void handleSendTest()}
+              disabled={!canSendTest || testState === "sending"}
             >
-              {saving ? "Guardando..." : "Guardar preferencias"}
+              <GmIcon name={testState === "sent" ? "check" : "send"} />
+              {testState === "sending" ? "Enviando..." : testState === "sent" ? "Enviado" : "Mandar prueba"}
             </button>
+            {testMessage ? (
+              <p className={`gm-test-mail-msg ${testState === "error" ? "error" : ""}`} role="status">
+                {testMessage}
+              </p>
+            ) : null}
           </div>
-        </>
+        ) : null}
+      </section>
+
+      <section className="gm-surface gm-reveal" style={stagger(4)} aria-labelledby="gm-events-title">
+        <div className="gm-surface-head">
+          <div>
+            <h2 id="gm-events-title">¿De qué te avisamos?</h2>
+            <p>Vale para los dos canales: lo que apagues acá no te llega ni a la app ni al mail.</p>
+          </div>
+        </div>
+
+        {!anyChannelOn ? (
+          <p className="gm-notice" role="status">
+            <GmIcon name="info" />
+            Tenés los dos canales apagados, así que por ahora no te va a llegar ningún aviso.
+          </p>
+        ) : null}
+
+        <div className={`gm-events ${!anyChannelOn ? "muted" : ""}`}>
+          {EVENTS.map((event, index) => (
+            <label key={event.key} className="gm-event" style={stagger(index)}>
+              <span className="gm-event-icon">
+                <GmIcon name={event.icon} />
+              </span>
+              <span className="gm-event-copy">
+                <strong>{event.title}</strong>
+                <small>{event.description}</small>
+              </span>
+              <span className="gm-switch">
+                <input
+                  type="checkbox"
+                  checked={draft[event.key]}
+                  disabled={!anyChannelOn}
+                  onChange={(changeEvent) => setField(event.key, changeEvent.target.checked)}
+                  aria-label={event.title}
+                />
+                <span />
+              </span>
+            </label>
+          ))}
+        </div>
+      </section>
+
+      {error ? (
+        <p className="gm-notice error" role="alert">
+          <GmIcon name="info" />
+          {error}
+        </p>
       ) : null}
-    </section>
+
+      {dirty || success ? (
+        <div className={`gm-savebar ${success && !dirty ? "done" : ""}`} role="region" aria-label="Guardar cambios">
+          {success && !dirty ? (
+            <span className="gm-savebar-text">
+              <GmIcon name="check" />
+              {success}
+            </span>
+          ) : (
+            <>
+              <span className="gm-savebar-text">Tenés cambios sin guardar</span>
+              <button
+                type="button"
+                className="gm-btn ghost small"
+                onClick={() => savedDraft && setDraft(savedDraft)}
+                disabled={saving}
+              >
+                Descartar
+              </button>
+              <button type="button" className="gm-btn small" onClick={() => void handleSave()} disabled={saving}>
+                {saving ? "Guardando..." : "Guardar cambios"}
+              </button>
+            </>
+          )}
+        </div>
+      ) : null}
+    </>
   );
 }
 

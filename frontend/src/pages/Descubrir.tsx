@@ -2,6 +2,10 @@ import { useLocation, useNavigate } from "react-router-dom";
 import DescubrirRutinas from "./DescubrirRutinas";
 import Gimnasios from "./Gimnasios";
 import Tendencias from "./Tendencias";
+import Atletas from "./Atletas";
+import PageHero from "../components/gm/PageHero";
+import GmIcon from "../components/gm/GmIcon";
+import { stagger } from "../lib/gm";
 import type { EntrenamientoResumen, Usuario } from "../types";
 
 type DescubrirProps = {
@@ -34,37 +38,19 @@ function Descubrir({ usuario, onOpenProfile, onOpenTraining, onOpenRoutine }: De
   }
 
   if (branch === "atletas") {
-    return (
-      <main className="page-shell">
-        <section className="page-hero compact discover-branch-hero">
-          <button type="button" className="btn secondary" onClick={goHome}>
-            Volver
-          </button>
-          <div>
-            <h1>Atletas</h1>
-          </div>
-        </section>
-
-        <section className="empty-state discover-empty">
-          <p>Seccion de atletas</p>
-          <small>Lista para sumar rankings, perfiles destacados y busqueda de atletas.</small>
-        </section>
-      </main>
-    );
+    return <Atletas usuario={usuario} onBack={goHome} onOpenProfile={onOpenProfile} />;
   }
 
   if (branch === "tendencias") {
     return (
-      <main className="page-shell">
-        <section className="page-hero compact discover-branch-hero">
-          <button type="button" className="btn secondary" onClick={goHome}>
-            Volver
-          </button>
-          <div>
-            <h1>Lo que esta moviendo la comunidad</h1>
-            <p className="subtitle">Rankings vivos de rutinas, usuarios y entrenamientos.</p>
-          </div>
-        </section>
+      <main className="gm gm-trends">
+        <PageHero
+          onBack={goHome}
+          backLabel="Descubrir"
+          eyebrow="Tendencias"
+          title="Lo que está moviendo la comunidad"
+          subtitle="Rankings en vivo de rutinas, usuarios y entrenamientos. Elegí uno para ver el top 10 completo."
+        />
 
         <Tendencias
           usuario={usuario}
@@ -81,60 +67,107 @@ function Descubrir({ usuario, onOpenProfile, onOpenTraining, onOpenRoutine }: De
   }
 
   return (
-    <main className="page-shell discover-home-shell">
-      <section className="page-hero compact">
-        <h1>Explora GymMaxxing</h1>
-      </section>
+    <main className="gm gm-discover">
+      <PageHero
+        eyebrow="Descubrir"
+        title="Explorá GymMaxxing"
+        subtitle="Rankings, rutinas de la comunidad, gimnasios cerca tuyo y los atletas que más están moviendo la app."
+      />
 
-      <section className="discover-module-grid">
-        <button type="button" className="discover-module-card" onClick={() => navigate("/descubrir/tendencias")}>
-          <div className="discover-module-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M3 17 9 11l4 4 8-8" />
-              <path d="M14 7h7v7" />
-            </svg>
-          </div>
-          <span>Tendencias</span>
-          <small>Rankings y actividad del momento.</small>
+      <section className="gm-bento">
+        <button
+          type="button"
+          className="gm-bento-tile gm-bento-trends gm-reveal"
+          style={stagger(3)}
+          onClick={() => navigate("/descubrir/tendencias")}
+        >
+          <span className="gm-bento-art gm-art-bars" aria-hidden="true">
+            {[46, 72, 58, 92, 66, 100, 80].map((height, index) => (
+              <i key={index} style={stagger(index, { height: `${height}%` })} />
+            ))}
+          </span>
+          <span className="gm-bento-icon">
+            <GmIcon name="trend" />
+          </span>
+          <span className="gm-bento-copy">
+            <strong>Tendencias</strong>
+            <small>Lo más destacado del momento: rutinas más copiadas, entrenamientos más bancados y los perfiles más seguidos.</small>
+          </span>
+          <span className="gm-bento-go">
+            Ver rankings
+            <GmIcon name="arrowRight" />
+          </span>
         </button>
 
-        <button type="button" className="discover-module-card" onClick={() => navigate("/descubrir/gimnasios")}>
-          <div className="discover-module-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M12 21s7-5.2 7-12a7 7 0 0 0-14 0c0 6.8 7 12 7 12Z" />
-              <circle cx="12" cy="9" r="2.5" />
-            </svg>
-          </div>
-          <span>Gimnasios</span>
-          <small>Mapa y lugares cercanos.</small>
+        <button
+          type="button"
+          className="gm-bento-tile gm-bento-routines gm-reveal"
+          style={stagger(4)}
+          onClick={() => navigate("/descubrir/rutinas")}
+        >
+          <span className="gm-bento-art gm-art-cards" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="gm-bento-icon">
+            <GmIcon name="list" />
+          </span>
+          <span className="gm-bento-copy">
+            <strong>Rutinas de la comunidad</strong>
+            <small>Filtrá por músculo o creador, mirá las oficiales y copiá las que te sirvan.</small>
+          </span>
+          <span className="gm-bento-go">
+            Explorar
+            <GmIcon name="arrowRight" />
+          </span>
         </button>
 
-        <button type="button" className="discover-module-card" onClick={() => navigate("/descubrir/rutinas")}>
-          <div className="discover-module-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M6 4h12" />
-              <path d="M6 10h12" />
-              <path d="M6 16h8" />
-              <path d="M4 4h.01" />
-              <path d="M4 10h.01" />
-              <path d="M4 16h.01" />
-            </svg>
-          </div>
-          <span>Descubrir Rutinas</span>
-          <small>Populares, filtros, oficiales y copias.</small>
+        <button
+          type="button"
+          className="gm-bento-tile gm-bento-gyms gm-reveal"
+          style={stagger(5)}
+          onClick={() => navigate("/descubrir/gimnasios")}
+        >
+          <span className="gm-bento-art gm-art-map" aria-hidden="true">
+            <i />
+          </span>
+          <span className="gm-bento-icon">
+            <GmIcon name="pin" />
+          </span>
+          <span className="gm-bento-copy">
+            <strong>Gimnasios</strong>
+            <small>Mapa con los gimnasios cerca tuyo.</small>
+          </span>
+          <span className="gm-bento-go">
+            Abrir mapa
+            <GmIcon name="arrowRight" />
+          </span>
         </button>
 
-        <button type="button" className="discover-module-card" onClick={() => navigate("/descubrir/atletas")}>
-          <div className="discover-module-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M16 21v-2a4 4 0 0 0-8 0v2" />
-              <circle cx="12" cy="7" r="4" />
-              <path d="M19 8v6" />
-              <path d="M22 11h-6" />
-            </svg>
-          </div>
-          <span>Descubrir Atletas</span>
-          <small>Perfiles, referentes y comunidad.</small>
+        <button
+          type="button"
+          className="gm-bento-tile gm-bento-athletes gm-reveal"
+          style={stagger(6)}
+          onClick={() => navigate("/descubrir/atletas")}
+        >
+          <span className="gm-bento-art gm-art-faces" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="gm-bento-icon">
+            <GmIcon name="star" />
+          </span>
+          <span className="gm-bento-copy">
+            <strong>Atletas</strong>
+            <small>Influencers, coaches y referentes para seguir.</small>
+          </span>
+          <span className="gm-bento-go">
+            Conocerlos
+            <GmIcon name="arrowRight" />
+          </span>
         </button>
       </section>
     </main>

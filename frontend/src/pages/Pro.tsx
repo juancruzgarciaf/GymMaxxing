@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { API_URL } from "../lib/api";
+import GmIcon, { type GmIconName } from "../components/gm/GmIcon";
+import { formatMoney, stagger } from "../lib/gm";
 
 type PlanId = "monthly" | "yearly" | "lifetime";
 
@@ -14,50 +16,56 @@ const plans: Plan[] = [
   {
     id: "monthly",
     name: "Mensual",
-    description: "Facturado mensualmente",
+    description: "Se cobra todos los meses",
   },
   {
     id: "yearly",
     name: "Anual",
-    description: "Facturado anualmente",
+    description: "Un pago al año",
   },
   {
     id: "lifetime",
     name: "Para Siempre",
-    description: "Paga una sola vez",
+    description: "Pagás una vez y listo",
   },
 ];
 
-const planComparison = [
+const planComparison: Array<{ feature: string; common: string; pro: string; icon: GmIconName }> = [
   {
+    icon: "dumbbell",
     feature: "Ejercicios personalizados",
     common: "No incluido",
-    pro: "Ejercicios ilimitados",
+    pro: "Creá todos los ejercicios propios que quieras.",
   },
   {
-    feature: "Estadisticas avanzadas",
+    icon: "chart",
+    feature: "Estadísticas avanzadas",
     common: "Resumen general",
-    pro: "Graficos mensuales y comparaciones",
+    pro: "Gráficos mensuales y comparaciones entre meses.",
   },
   {
+    icon: "trend",
     feature: "Progreso por ejercicio",
-    common: "Ultimos registros",
-    pro: "Evolucion de peso, reps y volumen",
+    common: "Últimos registros",
+    pro: "Evolución de peso, repeticiones y volumen de cada ejercicio.",
   },
   {
+    icon: "ruler",
     feature: "Medidas corporales",
     common: "No incluido",
-    pro: "Seguimiento completo",
+    pro: "Registrá peso y medidas, y mirá cómo cambian.",
   },
   {
+    icon: "history",
     feature: "Historial de entrenamientos",
-    common: "Ultimos 90 dias",
-    pro: "Historial completo",
+    common: "Últimos 90 días",
+    pro: "Todos tus entrenamientos, sin límite de fecha.",
   },
   {
+    icon: "thermo",
     feature: "Calculadora de calentamiento",
     common: "No incluido",
-    pro: "Incluida",
+    pro: "Calculá las series de aproximación antes de tu serie fuerte.",
   },
 ];
 
@@ -67,14 +75,6 @@ type ProProps = {
   authToken: string;
   onAuthExpired: () => void;
 };
-
-function CheckIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="m5 12 4 4L19 6" />
-    </svg>
-  );
-}
 
 function Pro({ onClose, onExplorePro, authToken, onAuthExpired }: ProProps) {
   const [selectedPlanId, setSelectedPlanId] = useState<PlanId>("yearly");
@@ -243,93 +243,128 @@ function Pro({ onClose, onExplorePro, authToken, onAuthExpired }: ProProps) {
       setCancelLoading(false);
     }
   };
+  const monthlyAmount = planPrices?.amounts.monthly ?? null;
+  const yearlySaving =
+    planPrices && monthlyAmount
+      ? Math.round((1 - planPrices.amounts.yearly / (monthlyAmount * 12)) * 100)
+      : 0;
+  const priceNote = (planId: PlanId) => {
+    if (!planPrices) return "";
+    if (planId === "monthly") return "por mes";
+    if (planId === "yearly") {
+      const perMonth = planPrices.amounts.yearly / 12;
+      return `${formatMoney(perMonth >= 100 ? Math.round(perMonth) : perMonth, planPrices.currency)} por mes`;
+    }
+    return "pago único";
+  };
+
   return (
-    <main className="page-shell pro-page-shell">
-      <section className="pro-hero">
-        <div className="pro-hero-copy">
-          <p className="eyebrow">GymMaxxing PRO</p>
-          <h1>Acceso completo a GymMaxxing PRO</h1>
-          <p className="subtitle">Lleva tu entrenamiento a otro nivel</p>
+    <main className="gm gm-pro">
+      <section className="gm-pro-hero">
+        <div className="gm-pro-hero-glow" aria-hidden="true" />
+        <div className="gm-pro-hero-copy">
+          <span className="gm-eyebrow gm-reveal">GymMaxxing PRO</span>
+          <h1 className="gm-reveal" style={stagger(1)}>
+            {isPro ? "Ya sos PRO. A romperla." : "Entrená con datos, no a ojo."}
+          </h1>
+          <p className="gm-reveal" style={stagger(2)}>
+            Estadísticas avanzadas, progreso por ejercicio, medidas corporales y tu historial completo.
+            Todo lo que necesitás para saber si estás mejorando de verdad.
+          </p>
+          <div className="gm-pro-hero-pills gm-reveal" style={stagger(3)}>
+            <span>
+              <GmIcon name="shield" /> Pago seguro con Mercado Pago
+            </span>
+            <span>
+              <GmIcon name="bolt" /> Se activa al instante
+            </span>
+          </div>
         </div>
-        <div className="pro-mark" aria-hidden="true">
-          PRO
+        <div className="gm-pro-visual" aria-hidden="true">
+          <div className="gm-pro-badge">
+            <GmIcon name="crown" />
+            <strong>PRO</strong>
+          </div>
+          <div className="gm-pro-float one">
+            <small>Volumen semanal</small>
+            <strong>+12%</strong>
+            <span className="gm-pro-bars">
+              {[38, 52, 44, 66, 58, 82].map((height, index) => (
+                <i key={index} style={stagger(index, { height: `${height}%` })} />
+              ))}
+            </span>
+          </div>
+          <div className="gm-pro-float two">
+            <GmIcon name="medal" />
+            <span>
+              <small>Nuevo récord</small>
+              <strong>Press banca 100 kg</strong>
+            </span>
+          </div>
         </div>
       </section>
 
-      <section className="pro-layout">
-        <div className="pro-benefits-panel">
-          <div className="pro-section-head">
-            <p className="eyebrow">Compara los planes</p>
-            <h2>Plan gratuito o PRO: elige hasta donde quieres llegar</h2>
-            <p>Empieza gratis y desbloquea mas control sobre tu progreso cuando lo necesites.</p>
-          </div>
-
-          <div className="pro-comparison">
-            <div className="pro-comparison-head" aria-hidden="true">
-              <span>Funcionalidad</span>
-              <strong>Plan gratuito</strong>
-              <strong className="pro-comparison-pro-title">PRO</strong>
+      <section className="gm-pro-layout">
+        <div className="gm-pro-features">
+          <div className="gm-surface-head gm-reveal" style={stagger(2)}>
+            <div>
+              <h2>{isPro ? "Lo que ya tenés con PRO" : "Qué te suma PRO"}</h2>
+              <p>
+                {isPro
+                  ? "Todo esto está habilitado en tu cuenta. Lo encontrás en tu perfil."
+                  : "Arrancás gratis y desbloqueás más control sobre tu progreso cuando lo necesitás."}
+              </p>
             </div>
-
-            {planComparison.map((item) => {
+          </div>
+          <div className="gm-pro-feature-grid">
+            {planComparison.map((item, index) => {
               const commonUnavailable = item.common === "No incluido";
-
               return (
-                <article className="pro-comparison-row" key={item.feature}>
+                <article className="gm-pro-feature gm-reveal gm-lift" style={stagger(index + 3)} key={item.feature}>
+                  <span className="gm-icon-badge">
+                    <GmIcon name={item.icon} />
+                  </span>
                   <h3>{item.feature}</h3>
-                  <div className={`pro-comparison-value ${commonUnavailable ? "unavailable" : ""}`}>
-                    <span>
-                      <small>Plan gratuito</small>
-                      {item.common}
-                    </span>
-                  </div>
-                  <div className="pro-comparison-value pro-value">
-                    <span className="pro-comparison-icon" aria-hidden="true">
-                      <CheckIcon />
-                    </span>
-                    <span>
-                      <small>PRO</small>
-                      {item.pro}
-                    </span>
-                  </div>
+                  <p>{item.pro}</p>
+                  <small className={commonUnavailable ? "locked" : ""}>
+                    <GmIcon name={commonUnavailable ? "lock" : "check"} />
+                    Gratis: {commonUnavailable ? "no incluido" : item.common.toLowerCase()}
+                  </small>
                 </article>
               );
             })}
           </div>
-
-          <p className="pro-support-note">
-            Con PRO tambien apoyas el desarrollo y las nuevas funciones de GymMaxxing.
+          <p className="gm-pro-support gm-reveal" style={stagger(10)}>
+            <GmIcon name="heart" />
+            Con PRO también bancás el desarrollo de nuevas funciones de GymMaxxing.
           </p>
         </div>
 
-        <aside className="pro-checkout-card">
+        <aside className="gm-pro-checkout gm-reveal" style={stagger(4)}>
           {isPro ? (
-            <div className="pro-success-card" role="status">
-              <span className="pro-success-icon" aria-hidden="true">
-                <CheckIcon />
+            <div className="gm-pro-active" role="status">
+              <span className="gm-pro-active-check" aria-hidden="true">
+                <GmIcon name="check" />
               </span>
-              <p className="eyebrow">GymMaxxing PRO activado</p>
-              <h2>Gracias por tu compra</h2>
+              <span className="gm-eyebrow">PRO activado</span>
+              <h2>¡Gracias por sumarte!</h2>
               <p>
-                Ya eres parte de PRO. Tu apoyo nos ayuda a seguir mejorando GymMaxxing y
-                creando nuevas herramientas para tus entrenamientos.
+                Ya tenés todas las funciones premium habilitadas
+                {activePlan ? ` con el plan ${plans.find((plan) => plan.id === activePlan)?.name ?? ""}` : ""}.
               </p>
-              <div className="pro-success-plan">
-                <span>Tu acceso</span>
-                <strong>Funciones premium habilitadas</strong>
-              </div>
-              <button type="button" className="btn pro-payment-button" onClick={onExplorePro}>
+              <button type="button" className="gm-btn block shine" onClick={onExplorePro}>
                 Explorar funciones PRO
+                <GmIcon name="arrowRight" />
               </button>
-              <button type="button" className="btn secondary pro-later-button" onClick={onClose}>
+              <button type="button" className="gm-btn ghost block" onClick={onClose}>
                 Volver al inicio
               </button>
               {activePlan !== "lifetime" ? (
-                <div className="pro-cancel-subscription">
+                <div className="gm-pro-cancel">
                   {!cancelConfirmOpen ? (
                     <button
                       type="button"
-                      className="pro-cancel-link"
+                      className="gm-pro-cancel-link"
                       onClick={() => {
                         setCancelConfirmOpen(true);
                         setMessage("");
@@ -338,15 +373,25 @@ function Pro({ onClose, onExplorePro, authToken, onAuthExpired }: ProProps) {
                       Dar de baja el plan PRO
                     </button>
                   ) : (
-                    <div className="pro-cancel-confirm" role="alert">
-                      <strong>¿Dar de baja tu suscripcion?</strong>
-                      <p>Perderás el acceso a las funciones PRO y volverás al plan gratuito.</p>
-                      {message ? <p className="status error">{message}</p> : null}
+                    <div className="gm-pro-cancel-confirm" role="alert">
+                      <strong>¿Dar de baja tu suscripción?</strong>
+                      <p>Perdés el acceso a las funciones PRO y volvés al plan gratuito.</p>
+                      {message ? <p className="gm-pro-message error">{message}</p> : null}
                       <div>
-                        <button type="button" className="btn secondary" onClick={() => setCancelConfirmOpen(false)} disabled={cancelLoading}>
+                        <button
+                          type="button"
+                          className="gm-btn ghost small"
+                          onClick={() => setCancelConfirmOpen(false)}
+                          disabled={cancelLoading}
+                        >
                           Mantener PRO
                         </button>
-                        <button type="button" className="btn danger" onClick={() => void handleCancelSubscription()} disabled={cancelLoading}>
+                        <button
+                          type="button"
+                          className="gm-btn danger small"
+                          onClick={() => void handleCancelSubscription()}
+                          disabled={cancelLoading}
+                        >
                           {cancelLoading ? "Procesando..." : "Confirmar baja"}
                         </button>
                       </div>
@@ -354,24 +399,23 @@ function Pro({ onClose, onExplorePro, authToken, onAuthExpired }: ProProps) {
                   )}
                 </div>
               ) : (
-                <p className="pro-cancel-note">El plan Para Siempre es una compra unica y no requiere cancelacion.</p>
+                <p className="gm-pro-note">El plan Para Siempre es una compra única: no hay nada que cancelar.</p>
               )}
             </div>
           ) : (
             <>
-              <div className="pro-section-head">
-                <p className="eyebrow">Elige tu plan</p>
-                <h2>Activa tu mejor version</h2>
+              <div className="gm-pro-checkout-head">
+                <h2>Elegí tu plan</h2>
+                <p>Podés cambiarlo o cancelarlo cuando quieras.</p>
               </div>
 
-              <div className="pro-plans" role="radiogroup" aria-label="Planes PRO">
+              <div className="gm-pro-plans" role="radiogroup" aria-label="Planes PRO">
                 {plans.map((plan) => {
                   const isSelected = selectedPlanId === plan.id;
-
                   return (
                     <button
                       type="button"
-                      className={`pro-plan-card ${isSelected ? "selected" : ""}`}
+                      className={`gm-pro-plan ${isSelected ? "selected" : ""}`}
                       onClick={() => {
                         setSelectedPlanId(plan.id);
                         setMessage("");
@@ -382,43 +426,53 @@ function Pro({ onClose, onExplorePro, authToken, onAuthExpired }: ProProps) {
                       aria-checked={isSelected}
                       key={plan.id}
                     >
-                      <span className="pro-plan-radio" aria-hidden="true" />
-                      <span className="pro-plan-copy">
-                        <span className="pro-plan-title-row">
+                      <span className="gm-pro-radio" aria-hidden="true" />
+                      <span className="gm-pro-plan-copy">
+                        <span className="gm-pro-plan-name">
                           <strong>{plan.name}</strong>
-                          {plan.badge ? <small className="pro-plan-badge">{plan.badge}</small> : null}
+                          {plan.id === "yearly" && yearlySaving > 0 ? (
+                            <small className="gm-tag ok">Ahorrás {yearlySaving}%</small>
+                          ) : null}
                         </span>
                         <small>{plan.description}</small>
                       </span>
-                      <span className="pro-plan-price">{planPrices ? `${planPrices.currency} ${planPrices.amounts[plan.id].toFixed(2)}` : "Cargando..."}</span>
+                      <span className="gm-pro-price">
+                        {planPrices ? (
+                          <>
+                            <strong>{formatMoney(planPrices.amounts[plan.id], planPrices.currency)}</strong>
+                            <small>{priceNote(plan.id)}</small>
+                          </>
+                        ) : (
+                          <span className="gm-skeleton gm-pro-price-skeleton" />
+                        )}
+                      </span>
                     </button>
                   );
                 })}
               </div>
 
               {message ? (
-                <p className={`status ${messageTone} pro-payment-message`} role="alert">
+                <p className={`gm-pro-message ${messageTone}`} role="alert">
                   {message}
                 </p>
               ) : null}
 
               <button
                 type="button"
-                className="btn pro-payment-button"
+                className="gm-btn block shine gm-pro-pay"
                 onClick={() => handleGoToPayment(selectedPlan)}
                 disabled={loading || !planPrices}
               >
-                {loading ? "Preparando pago..." : `Ir a pagar - Plan ${selectedPlan.name}`}
+                {loading ? "Preparando el pago..." : `Continuar con el plan ${selectedPlan.name}`}
+                {!loading ? <GmIcon name="arrowRight" /> : null}
               </button>
-              <button
-                type="button"
-                className="btn secondary pro-later-button"
-                onClick={onClose}
-                disabled={loading}
-              >
-                Quiza mas tarde
+              <button type="button" className="gm-btn ghost block" onClick={onClose} disabled={loading}>
+                Quizás más tarde
               </button>
-              <p className="pro-cancel-note">Cancela tu suscripcion en cualquier momento.</p>
+              <p className="gm-pro-note">
+                <GmIcon name="lock" />
+                Pagás en Mercado Pago, en una pestaña aparte.
+              </p>
             </>
           )}
         </aside>

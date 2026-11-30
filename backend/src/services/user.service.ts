@@ -1635,6 +1635,106 @@ const getTrendUsers = async (viewerId?: number) => {
   }));
 };
 
+// Mails de las cuentas de relleno que se usan para la demo (scripts/seed-followers.js).
+const SEED_EMAIL_PATTERN = "%@seed.gymmaxxing.test";
+// A partir de cuántos seguidores un atleta se muestra como influencer.
+const INFLUENCER_MIN_FOLLOWERS = 10;
+
+type AthleteRow = TrendUserRow & {
+  nivel_entrenamiento: string | null;
+  objetivo_entrenamiento: string | null;
+  nacionalidad: string | null;
+  routines_count: number;
+};
+
+export type AthleteCategory = "oficial" | "coach" | "influencer" | "atleta";
+
+const classifyAthlete = (row: AthleteRow): AthleteCategory => {
+  if (/gymmaxxing/i.test(row.username)) return "oficial";
+  if ((row.tipo_usuario ?? "").toLowerCase() === "entrenador") return "coach";
+  if (row.followers_count >= INFLUENCER_MIN_FOLLOWERS) return "influencer";
+  return "atleta";
+};
+
+// Cuentas reales para la sección Descubrir > Atletas: sin gimnasios ni usuarios de relleno,
+// ordenadas por seguidores. Cada una viene con su categoría (oficial, coach, influencer o atleta).
+export const getAthletes = async (viewerId?: number) => {
+  await ensureUserPhotoColumn();
+
+  const params: Array<string | number> = [SEED_EMAIL_PATTERN];
+  const whereClauses = [
+    "u.email NOT ILIKE $1",
+    "LOWER(COALESCE(u.tipo_usuario, '')) <> 'gimnasio'",
+  ];
+
+  let viewerFollowsSql = "FALSE AS viewer_follows";
+  if (viewerId != null) {
+    params.push(viewerId);
+    whereClauses.push(`u.id <> $${params.length}`);
+    viewerFollowsSql = `EXISTS (
+      SELECT 1
+      FROM seguimientousuario su
+      WHERE su.id_seguidor = $${params.length}
+        AND su.id_seguido = u.id
+    ) AS viewer_follows`;
+  }
+
+  const result = await pool.query<AthleteRow>(
+    `SELECT u.id,
+            u.username,
+            u.email,
+            u.tipo_usuario,
+            u.foto_perfil_url,
+            u.nivel_entrenamiento,
+            u.objetivo_entrenamiento,
+            u.nacionalidad,
+            (
+              SELECT COUNT(*)::int
+              FROM seguimientousuario su
+              WHERE su.id_seguido = u.id
+            ) AS followers_count,
+            (
+              SELECT COUNT(*)::int
+              FROM seguimientousuario su
+              WHERE su.id_seguidor = u.id
+            ) AS following_count,
+            (
+              SELECT COUNT(*)::int
+              FROM sesionentrenamiento se
+              WHERE se.usuario_id = u.id
+                AND se.estado = 'finalizada'
+            ) AS trainings_count,
+            (
+              SELECT COUNT(*)::int
+              FROM rutina r
+              WHERE r.creador_id = u.id
+                AND COALESCE(r.visible_en_descubrir, FALSE) = TRUE
+            ) AS routines_count,
+            ${viewerFollowsSql}
+     FROM usuario u
+     WHERE ${whereClauses.join(" AND ")}
+     ORDER BY followers_count DESC, trainings_count DESC, u.username ASC
+     LIMIT 60`,
+    params
+  );
+
+  return result.rows.map((row) => ({
+    id: row.id,
+    username: row.username,
+    tipo_usuario: row.tipo_usuario,
+    foto_perfil_url: row.foto_perfil_url,
+    nivel_entrenamiento: row.nivel_entrenamiento,
+    objetivo_entrenamiento: row.objetivo_entrenamiento,
+    nacionalidad: row.nacionalidad,
+    followers_count: row.followers_count,
+    following_count: row.following_count,
+    trainings_count: row.trainings_count,
+    routines_count: row.routines_count,
+    viewer_follows: row.viewer_follows ?? false,
+    categoria: classifyAthlete(row),
+  }));
+};
+
 export const getTrends = async (viewerId?: number) => {
   const support = await getRutinaMetricsSupport();
   const [rutinasMasCopiadas, rutinasMasGuardadas, usuariosMasSeguidos] =
