@@ -1107,15 +1107,24 @@ export const unfollowUser = async (seguidorId: number, seguidoId: number) => {
   };
 };
 
+export type SocialListOptions = {
+  limit?: number | undefined;
+  offset?: number | undefined;
+  query?: string | undefined;
+};
+
+const SOCIAL_LIST_MAX_LIMIT = 50;
+
 const getSocialList = async (
   joinColumn: "id_seguidor" | "id_seguido",
   targetColumn: "id_seguidor" | "id_seguido",
   userId: number,
-  viewerId?: number
+  viewerId?: number,
+  options: SocialListOptions = {}
 ) => {
   await ensureUserPhotoColumn();
 
-  const params: number[] = [userId];
+  const params: Array<number | string> = [userId];
   const viewerFollowsSql =
     viewerId == null
       ? `FALSE AS viewer_follows`
@@ -1129,6 +1138,26 @@ const getSocialList = async (
           ) AS viewer_follows`;
         })();
 
+  // Busqueda por username o nombre (del lado del servidor, para que funcione con la lista paginada).
+  const query = options.query?.trim();
+  let searchSql = "";
+  if (query) {
+    params.push(`%${query.replace(/[\\%_]/g, "\\$&")}%`);
+    searchSql = `AND (u.username ILIKE $${params.length} OR COALESCE(u.nombre, '') ILIKE $${params.length})`;
+  }
+
+  // Paginacion: se pide un registro de mas para saber si quedan mas paginas.
+  const paginated = options.limit != null;
+  const limit = Math.min(Math.max(Math.trunc(options.limit ?? 0), 1), SOCIAL_LIST_MAX_LIMIT);
+  let paginationSql = "";
+  if (paginated) {
+    const offset = Math.max(Math.trunc(options.offset ?? 0), 0);
+    params.push(limit + 1);
+    paginationSql = `LIMIT $${params.length}`;
+    params.push(offset);
+    paginationSql += ` OFFSET $${params.length}`;
+  }
+
   const result = await pool.query<
     UsuarioRow & {
       fecha_seguimiento: string;
@@ -1141,22 +1170,33 @@ const getSocialList = async (
      FROM seguimientousuario su
      JOIN usuario u ON u.id = su.${targetColumn}
      WHERE su.${joinColumn} = $1
-     ORDER BY su.fecha DESC, u.username ASC`,
+       ${searchSql}
+     ORDER BY su.fecha DESC, u.username ASC, u.id ASC
+     ${paginationSql}`,
     params
   );
 
-  return result.rows.map((row) => ({
+  const users = result.rows.map((row) => ({
     ...sanitizeUser(row),
     fecha_seguimiento: row.fecha_seguimiento,
     viewer_follows: row.viewer_follows,
   }));
+
+  if (!paginated) {
+    return { items: users, has_more: false };
+  }
+
+  return {
+    items: users.slice(0, limit),
+    has_more: users.length > limit,
+  };
 };
 
-export const getFollowers = async (userId: number, viewerId?: number) =>
-  getSocialList("id_seguido", "id_seguidor", userId, viewerId);
+export const getFollowers = async (userId: number, viewerId?: number, options?: SocialListOptions) =>
+  getSocialList("id_seguido", "id_seguidor", userId, viewerId, options);
 
-export const getFollowing = async (userId: number, viewerId?: number) =>
-  getSocialList("id_seguidor", "id_seguido", userId, viewerId);
+export const getFollowing = async (userId: number, viewerId?: number, options?: SocialListOptions) =>
+  getSocialList("id_seguidor", "id_seguido", userId, viewerId, options);
 
 const PROFILE_RECENT_PHOTOS_LIMIT = 5;
 

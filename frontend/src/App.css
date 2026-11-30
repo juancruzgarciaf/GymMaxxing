@@ -3573,6 +3573,15 @@ small.verified-name {
   padding-right: 4px;
 }
 
+.profile-social-sentinel {
+  height: 1px;
+}
+
+.profile-social-loading-more {
+  padding: 6px 0;
+  font-size: 0.85rem;
+}
+
 .profile-social-user {
   display: flex;
   align-items: center;

@@ -361,6 +361,31 @@ export const unfollowUser = async (req: Request, res: Response) => {
   }
 };
 
+const parseSocialListOptions = (req: Request) => {
+  const limitRaw = req.query.limit;
+  const offsetRaw = req.query.offset;
+  const qRaw = req.query.q;
+
+  const limit = typeof limitRaw === "string" && limitRaw.trim() ? Number(limitRaw) : undefined;
+  const offset = typeof offsetRaw === "string" && offsetRaw.trim() ? Number(offsetRaw) : undefined;
+
+  if (limit != null && (!Number.isFinite(limit) || limit < 1)) {
+    return { error: "limit inválido" as const };
+  }
+
+  if (offset != null && (!Number.isFinite(offset) || offset < 0)) {
+    return { error: "offset inválido" as const };
+  }
+
+  return {
+    options: {
+      limit,
+      offset,
+      query: typeof qRaw === "string" ? qRaw.slice(0, 100) : undefined,
+    },
+  };
+};
+
 export const getFollowers = async (req: Request, res: Response) => {
   try {
     const userId = Number(req.params.id);
@@ -383,7 +408,18 @@ export const getFollowers = async (req: Request, res: Response) => {
       });
     }
 
-    const followers = await userService.getFollowers(userId, viewerId);
+    const parsed = parseSocialListOptions(req);
+    if ("error" in parsed) {
+      return res.status(400).json({ error: parsed.error });
+    }
+
+    const followers = await userService.getFollowers(userId, viewerId, parsed.options);
+
+    // Sin limit se mantiene la respuesta vieja (array completo) por compatibilidad.
+    if (parsed.options.limit == null) {
+      return res.json(followers.items);
+    }
+
     return res.json(followers);
   } catch (error) {
     console.error(error);
@@ -415,7 +451,18 @@ export const getFollowing = async (req: Request, res: Response) => {
       });
     }
 
-    const following = await userService.getFollowing(userId, viewerId);
+    const parsed = parseSocialListOptions(req);
+    if ("error" in parsed) {
+      return res.status(400).json({ error: parsed.error });
+    }
+
+    const following = await userService.getFollowing(userId, viewerId, parsed.options);
+
+    // Sin limit se mantiene la respuesta vieja (array completo) por compatibilidad.
+    if (parsed.options.limit == null) {
+      return res.json(following.items);
+    }
+
     return res.json(following);
   } catch (error) {
     console.error(error);
