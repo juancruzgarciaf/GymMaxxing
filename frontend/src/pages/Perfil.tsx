@@ -152,6 +152,15 @@ type UserTrainingSearchResponse = {
 };
 
 type SocialModalMode = "followers" | "following";
+
+// Listas de seguidores/seguidos: primero se cargan 15 y despues de a 10 al llegar al fondo.
+const SOCIAL_FIRST_PAGE_SIZE = 15;
+const SOCIAL_NEXT_PAGE_SIZE = 10;
+
+type SocialPageResponse = {
+  items: SocialUser[];
+  has_more: boolean;
+};
 type GymPublicSection = "servicios" | "horarios";
 
 // Cache en memoria de perfiles ya visitados (por usuario logueado + username).
@@ -196,6 +205,11 @@ function Perfil({
   const [socialLoading, setSocialLoading] = useState(false);
   const [socialError, setSocialError] = useState("");
   const [socialActionLoadingId, setSocialActionLoadingId] = useState<number | null>(null);
+  const [socialHasMore, setSocialHasMore] = useState(false);
+  const [socialLoadingMore, setSocialLoadingMore] = useState(false);
+  const [socialQuery, setSocialQuery] = useState("");
+  // Identifica el pedido vigente para descartar respuestas viejas (cambio de busqueda o de modal).
+  const socialRequestIdRef = useRef(0);
   const [isPro, setIsPro] = useState(false);
   const [proStatsOpen, setProStatsOpen] = useState(false);
   const [gymPublicSection, setGymPublicSection] = useState<GymPublicSection>("servicios");
@@ -355,42 +369,131 @@ function Perfil({
     };
   }, [authToken, onAuthExpired, perfil?.is_own_profile, perfil?.usuario.id]);
 
-  const cargarUsuariosSociales = async (mode: SocialModalMode) => {
+  const pedirPaginaSocial = async (
+    mode: SocialModalMode,
+    offset: number,
+    limit: number,
+    query: string,
+  ): Promise<SocialPageResponse> => {
+    if (!perfil) {
+      return { items: [], has_more: false };
+    }
+
+    const params = new URLSearchParams({
+      viewer_id: String(usuario.id),
+      limit: String(limit),
+      offset: String(offset),
+    });
+    if (query.trim()) {
+      params.set("q", query.trim());
+    }
+
+    const res = await fetch(`${API}/users/${perfil.usuario.id}/${mode}?${params.toString()}`);
+    const data = (await res.json()) as SocialPageResponse | { error?: string };
+
+    if (!res.ok || !("items" in data)) {
+      throw new Error("error" in data && data.error ? data.error : "No se pudo cargar la lista");
+    }
+
+    return data;
+  };
+
+  const cargarUsuariosSociales = async (mode: SocialModalMode, query = "") => {
     if (!perfil) {
       return;
     }
 
+    const requestId = ++socialRequestIdRef.current;
+
     try {
       setSocialLoading(true);
+      setSocialLoadingMore(false);
       setSocialError("");
+      setSocialUsers([]);
+      setSocialHasMore(false);
 
-      const res = await fetch(`${API}/users/${perfil.usuario.id}/${mode}?viewer_id=${usuario.id}`);
-      const data = (await res.json()) as SocialUser[] | { error?: string };
-
-      if (!res.ok) {
-        throw new Error("error" in data ? data.error || "No se pudo cargar la lista" : "No se pudo cargar la lista");
+      const page = await pedirPaginaSocial(mode, 0, SOCIAL_FIRST_PAGE_SIZE, query);
+      if (requestId !== socialRequestIdRef.current) {
+        return;
       }
 
-      setSocialUsers(Array.isArray(data) ? data : []);
+      setSocialUsers(page.items);
+      setSocialHasMore(page.has_more);
     } catch (err) {
+      if (requestId !== socialRequestIdRef.current) {
+        return;
+      }
       setSocialError(err instanceof Error ? err.message : "No se pudo cargar la lista");
       setSocialUsers([]);
+      setSocialHasMore(false);
     } finally {
-      setSocialLoading(false);
+      if (requestId === socialRequestIdRef.current) {
+        setSocialLoading(false);
+      }
     }
+  };
+
+  const cargarMasUsuariosSociales = async () => {
+    if (!socialModal || socialLoading || socialLoadingMore || !socialHasMore) {
+      return;
+    }
+
+    const requestId = socialRequestIdRef.current;
+
+    try {
+      setSocialLoadingMore(true);
+      const page = await pedirPaginaSocial(
+        socialModal,
+        socialUsers.length,
+        SOCIAL_NEXT_PAGE_SIZE,
+        socialQuery,
+      );
+      if (requestId !== socialRequestIdRef.current) {
+        return;
+      }
+
+      setSocialUsers((prev) => {
+        const ids = new Set(prev.map((item) => item.id));
+        return [...prev, ...page.items.filter((item) => !ids.has(item.id))];
+      });
+      setSocialHasMore(page.has_more);
+    } catch (err) {
+      if (requestId !== socialRequestIdRef.current) {
+        return;
+      }
+      setSocialError(err instanceof Error ? err.message : "No se pudieron cargar más usuarios");
+      setSocialHasMore(false);
+    } finally {
+      if (requestId === socialRequestIdRef.current) {
+        setSocialLoadingMore(false);
+      }
+    }
+  };
+
+  const buscarUsuariosSociales = (query: string) => {
+    if (!socialModal) {
+      return;
+    }
+    setSocialQuery(query);
+    void cargarUsuariosSociales(socialModal, query);
   };
 
   const abrirModalSocial = (mode: SocialModalMode) => {
     setSocialModal(mode);
-    setSocialUsers([]);
+    setSocialQuery("");
     void cargarUsuariosSociales(mode);
   };
 
   const cerrarModalSocial = () => {
+    socialRequestIdRef.current += 1;
     setSocialModal(null);
     setSocialUsers([]);
     setSocialError("");
     setSocialActionLoadingId(null);
+    setSocialHasMore(false);
+    setSocialLoading(false);
+    setSocialLoadingMore(false);
+    setSocialQuery("");
   };
 
   const buscarEntrenamientos = async (options?: {
@@ -1376,11 +1479,15 @@ function Perfil({
               mode={socialModal}
               users={socialUsers}
               loading={socialLoading}
+              loadingMore={socialLoadingMore}
+              hasMore={socialHasMore}
               error={socialError}
               actionLoadingId={socialActionLoadingId}
               profileIsOwn={perfil.is_own_profile}
               viewerId={usuario.id}
               onClose={cerrarModalSocial}
+              onLoadMore={cargarMasUsuariosSociales}
+              onSearch={buscarUsuariosSociales}
               onOpenProfile={onOpenProfile}
               onFollow={seguirUsuarioSocial}
               onUnfollow={dejarDeSeguirUsuarioSocial}
