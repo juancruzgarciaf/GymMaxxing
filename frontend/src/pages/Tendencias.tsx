@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import type { DiscoverRoutineSummary, EntrenamientoResumen, Usuario } from "../types";
 import VerifiedBadge from "../components/VerifiedBadge";
-import trendsEmptyBodybuilder from "../assets/trends-empty-bodybuilder.png";
+import UserAvatar from "../components/UserAvatar";
+import GmIcon, { type GmIconName } from "../components/gm/GmIcon";
+import { formatCompact, formatCount, stagger } from "../lib/gm";
 import { API_URL } from "../lib/api";
 
 type TrendUser = Usuario & {
@@ -29,8 +31,11 @@ type TrendConfig = {
   // Segmento de la URL: /descubrir/tendencias/<slug>
   slug: string;
   title: string;
+  short: string;
   subtitle: string;
   empty: string;
+  icon: GmIconName;
+  unit: string;
 };
 
 type TendenciasProps = {
@@ -48,44 +53,62 @@ const TREND_CONFIGS: TrendConfig[] = [
   {
     key: "rutinas_mas_copiadas",
     slug: "rutinas-mas-usadas",
-    title: "Top 10 Rutinas mas usadas",
-    subtitle: "Las rutinas que mas gente copio para entrenar.",
-    empty: "Todavia no hay rutinas copiadas.",
+    title: "Top 10 rutinas más usadas",
+    short: "Rutinas más usadas",
+    subtitle: "Las rutinas que más gente copió para entrenar.",
+    icon: "copy",
+    unit: "copias",
+    empty: "Todavía no hay rutinas copiadas.",
   },
   {
     key: "rutinas_mas_guardadas",
     slug: "rutinas-mas-guardadas",
-    title: "Top 10 Rutinas mas guardadas",
-    subtitle: "Las rutinas que mas usuarios guardaron.",
-    empty: "Todavia no hay rutinas guardadas.",
+    title: "Top 10 rutinas más guardadas",
+    short: "Rutinas más guardadas",
+    subtitle: "Las rutinas que más usuarios guardaron en su biblioteca.",
+    icon: "bookmark",
+    unit: "guardados",
+    empty: "Todavía no hay rutinas guardadas.",
   },
   {
     key: "usuarios_mas_seguidos",
     slug: "usuarios-mas-seguidos",
-    title: "Top 10 Usuarios mas seguidos",
-    subtitle: "Los perfiles que mas comunidad estan juntando.",
-    empty: "Todavia no hay seguidores suficientes.",
+    title: "Top 10 usuarios más seguidos",
+    short: "Más seguidos",
+    subtitle: "Los perfiles que más comunidad están juntando.",
+    icon: "users",
+    unit: "seguidores",
+    empty: "Todavía no hay seguidores suficientes.",
   },
   {
     key: "entrenamientos_mas_likeados",
     slug: "entrenamientos-mas-bancados",
-    title: "Top 10 Entrenamientos mas bancados",
-    subtitle: "Sesiones finalizadas con mas likes.",
-    empty: "Todavia no hay entrenamientos con likes.",
+    title: "Top 10 entrenamientos más bancados",
+    short: "Más bancados",
+    subtitle: "Sesiones finalizadas con más likes.",
+    icon: "heart",
+    unit: "likes",
+    empty: "Todavía no hay entrenamientos con likes.",
   },
   {
     key: "entrenamientos_mas_comentados",
     slug: "entrenamientos-mas-hablados",
-    title: "Top 10 Entrenamientos mas hablados",
-    subtitle: "Sesiones que mas conversacion generaron.",
-    empty: "Todavia no hay entrenamientos comentados.",
+    title: "Top 10 entrenamientos más hablados",
+    short: "Más hablados",
+    subtitle: "Las sesiones que más conversación generaron.",
+    icon: "comment",
+    unit: "comentarios",
+    empty: "Todavía no hay entrenamientos comentados.",
   },
   {
     key: "entrenamientos_mayor_volumen",
     slug: "mayor-volumen",
-    title: "Top 10 Mayor volumen levantado",
-    subtitle: "Sesiones ordenadas por kg x reps totales.",
-    empty: "Todavia no hay volumen registrado.",
+    title: "Top 10 mayor volumen levantado",
+    short: "Mayor volumen",
+    subtitle: "Sesiones ordenadas por kilos × repeticiones totales.",
+    icon: "dumbbell",
+    unit: "kg levantados",
+    empty: "Todavía no hay volumen registrado.",
   },
 ];
 
@@ -104,32 +127,35 @@ const isRoutine = (item: TrendItem): item is DiscoverRoutineSummary =>
 const isTrendUser = (item: TrendItem): item is TrendUser =>
   "followers_count" in item && "tipo_usuario" in item && !("id_sesion" in item);
 
-const isTraining = (item: TrendItem): item is EntrenamientoResumen =>
-  "id_sesion" in item;
-
-const formatNumber = (value: number | null | undefined) =>
-  new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 }).format(value ?? 0);
-
-const getMetricText = (kind: TrendKind, item: TrendItem) => {
+const getMetricValue = (kind: TrendKind, item: TrendItem) => {
   if (isRoutine(item)) {
-    return kind === "rutinas_mas_copiadas"
-      ? `${formatNumber(item.copy_count)} copias`
-      : `${formatNumber(item.save_count)} guardados`;
+    return kind === "rutinas_mas_copiadas" ? item.copy_count ?? 0 : item.save_count ?? 0;
   }
 
   if (isTrendUser(item)) {
-    return `${formatNumber(item.followers_count)} seguidores`;
+    return item.followers_count ?? 0;
   }
 
   if (kind === "entrenamientos_mas_likeados") {
-    return `${formatNumber(item.likes_count)} likes`;
+    return item.likes_count ?? 0;
   }
 
   if (kind === "entrenamientos_mas_comentados") {
-    return `${formatNumber(item.comments_count)} comentarios`;
+    return item.comments_count ?? 0;
   }
 
-  return `${formatNumber(item.volumen_total)} kg x reps`;
+  return Number(item.volumen_total ?? 0);
+};
+
+const formatMetric = (kind: TrendKind, value: number) =>
+  kind === "entrenamientos_mayor_volumen" && value >= 10000 ? formatCompact(value) : formatCount(value);
+
+const getAvatar = (item: TrendItem) => {
+  if (isRoutine(item)) {
+    return { username: item.creador_username, photo: item.creador_foto_perfil_url ?? null };
+  }
+
+  return { username: item.username, photo: item.foto_perfil_url ?? null };
 };
 
 const getTitle = (item: TrendItem) => {
@@ -146,14 +172,14 @@ const getTitle = (item: TrendItem) => {
 
 const getSubtitle = (item: TrendItem) => {
   if (isRoutine(item)) {
-    return `Por ${item.creador_username} · ${item.total_ejercicios} ejercicios`;
+    return `de ${item.creador_username} · ${item.total_ejercicios} ejercicios`;
   }
 
   if (isTrendUser(item)) {
     return `${item.trainings_count} entrenamientos · ${item.following_count} seguidos`;
   }
 
-  return `Por ${item.username} · ${item.total_series} series · ${item.total_ejercicios} ejercicios`;
+  return `de ${item.username} · ${item.total_series} series · ${item.total_ejercicios} ejercicios`;
 };
 
 const getItemKey = (item: TrendItem) =>
@@ -320,105 +346,203 @@ function Tendencias({ usuario, onOpenProfile, onOpenTraining, onOpenRoutine }: T
 
   const selectedItems = selectedTrend == null ? [] : trends?.[selectedTrend] ?? [];
 
+  const renderName = (item: TrendItem) => {
+    const tipo = isTrendUser(item) ? item.tipo_usuario : isRoutine(item) ? item.creador_tipo_usuario : item.tipo_usuario;
+    return (
+      <>
+        <span className="gm-trend-name-text">{getTitle(item)}</span>
+        {isTrendUser(item) ? <VerifiedBadge tipoUsuario={tipo} /> : null}
+      </>
+    );
+  };
+
+  const renderSelected = (config: TrendConfig) => {
+    if (selectedItems.length === 0) {
+      return (
+        <div className="gm-empty gm-reveal">
+          <GmIcon name={config.icon} />
+          <strong>{config.empty}</strong>
+          <span>Cuando haya más actividad, este top se llena solo.</span>
+        </div>
+      );
+    }
+
+    const allItems: TrendItem[] = selectedItems;
+    const podium = allItems.slice(0, 3).map((item, index) => ({ item, rank: index + 1 }));
+    const rest = allItems.slice(3);
+    const topValue = Math.max(1, getMetricValue(config.key, allItems[0]));
+    // Orden visual del podio: 2° · 1° · 3°
+    const podiumOrder = podium.length === 3 ? [podium[1], podium[0], podium[2]] : podium;
+
+    return (
+      <>
+        <ol className={`gm-podium count-${podium.length}`} aria-label="Podio">
+          {podiumOrder.map(({ item, rank }) => {
+            const avatar = getAvatar(item);
+            const clickable = canOpenItem(item);
+            const value = getMetricValue(config.key, item);
+            return (
+              <li key={getItemKey(item)} className={`gm-podium-spot rank-${rank}`} style={stagger(rank === 1 ? 0 : rank)}>
+                <button
+                  type="button"
+                  className="gm-podium-tile"
+                  onClick={() => openItem(item)}
+                  disabled={!clickable}
+                  aria-label={`${rank}° puesto. ${getOpenLabel(item)}`}
+                >
+                  <span className="gm-podium-medal" aria-hidden="true">
+                    {rank === 1 ? <GmIcon name="crown" /> : rank}
+                  </span>
+                  <UserAvatar username={avatar.username} photoUrl={avatar.photo} className="gm-avatar gm-podium-avatar" />
+                  <strong className="gm-podium-name verified-name">{renderName(item)}</strong>
+                  <small className="gm-podium-sub">{getSubtitle(item)}</small>
+                  <span className="gm-podium-metric">
+                    <b>{formatMetric(config.key, value)}</b>
+                    <small>{config.unit}</small>
+                  </span>
+                </button>
+                <span className="gm-podium-step" aria-hidden="true">
+                  {rank}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+
+        {rest.length > 0 ? (
+          <ol className="gm-trend-rows" start={4}>
+            {rest.map((item, index) => {
+              const rank = index + 4;
+              const avatar = getAvatar(item);
+              const clickable = canOpenItem(item);
+              const value = getMetricValue(config.key, item);
+              const pct = Math.max(4, Math.round((value / topValue) * 100));
+              return (
+                <li key={getItemKey(item)} className="gm-trend-row gm-reveal" style={stagger(index + 3)}>
+                  <button
+                    type="button"
+                    className="gm-trend-row-hit"
+                    onClick={() => openItem(item)}
+                    disabled={!clickable}
+                    aria-label={getOpenLabel(item)}
+                  >
+                    <span className="gm-trend-rank">{rank}</span>
+                    <UserAvatar username={avatar.username} photoUrl={avatar.photo} className="gm-avatar" />
+                    <span className="gm-trend-copy">
+                      <strong className="verified-name">{renderName(item)}</strong>
+                      <small>{getSubtitle(item)}</small>
+                    </span>
+                    <span className="gm-trend-bar" aria-hidden="true">
+                      <i style={stagger(index + 3, { width: `${pct}%` })} />
+                    </span>
+                    <span className="gm-trend-value">
+                      <b>{formatMetric(config.key, value)}</b>
+                      <small>{config.unit}</small>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        ) : null}
+      </>
+    );
+  };
+
   return (
     <>
-      <section className="trend-switcher" aria-label="Rankings de tendencias">
-        {TREND_CONFIGS.map((config) => (
+      <nav className="gm-trend-tabs" aria-label="Rankings de tendencias">
+        {TREND_CONFIGS.map((config, index) => (
           <button
             key={config.key}
             type="button"
-            className={`trend-tab ${selectedTrend === config.key ? "active" : ""}`}
+            className={`gm-trend-tab gm-reveal ${selectedTrend === config.key ? "active" : ""}`}
+            style={stagger(index + 2)}
             onClick={() => selectTrend(config)}
             aria-pressed={selectedTrend === config.key}
           >
-            <span>{config.title}</span>
-            <small>{config.subtitle}</small>
+            <span className="gm-trend-tab-icon">
+              <GmIcon name={config.icon} />
+            </span>
+            <span className="gm-trend-tab-label">{config.short}</span>
           </button>
         ))}
-      </section>
+      </nav>
 
-      {loading ? <div className="status">Cargando tendencias...</div> : null}
-      {error ? <div className="status error">{error}</div> : null}
+      {loading ? (
+        <div className="gm-trend-loading" aria-busy="true">
+          {[0, 1, 2].map((index) => (
+            <span key={index} className="gm-skeleton" />
+          ))}
+        </div>
+      ) : null}
+      {error ? (
+        <p className="gm-notice error" role="alert">
+          <GmIcon name="info" />
+          {error}
+        </p>
+      ) : null}
 
       {!loading && !error && selectedConfig ? (
-        <section className="trend-panel" ref={panelRef}>
-          <div className="trend-panel-head">
+        <section className="gm-surface gm-trend-panel gm-fade" ref={panelRef} key={selectedConfig.key}>
+          <div className="gm-surface-head">
             <div>
               <h2>{selectedConfig.title}</h2>
               <p>{selectedConfig.subtitle}</p>
             </div>
+            <span className="gm-tag accent">
+              <GmIcon name={selectedConfig.icon} />
+              {selectedItems.length} en el ranking
+            </span>
           </div>
-
-          {selectedItems.length > 0 ? (
-            <ol className="trend-list">
-              {selectedItems.map((item, index) => {
-                const clickable = canOpenItem(item);
-
-                return (
-                  <li key={getItemKey(item)} className={`trend-row ${clickable ? "is-clickable" : ""}`}>
-                    {clickable ? (
-                      // Boton invisible que cubre toda la capsula: cualquier click en la fila la abre.
-                      <button
-                        type="button"
-                        className="trend-row-hit"
-                        onClick={() => openItem(item)}
-                        aria-label={getOpenLabel(item)}
-                      />
-                    ) : null}
-                    <strong className="trend-rank">#{index + 1}</strong>
-                    <div className="trend-row-main">
-                      <h3 className="verified-name">
-                        {getTitle(item)}
-                        {isTrendUser(item) ? <VerifiedBadge tipoUsuario={item.tipo_usuario} /> : null}
-                      </h3>
-                      {isRoutine(item) ? (
-                        <small className="verified-name">
-                          Por {item.creador_username} - {item.total_ejercicios} ejercicios
-                          <VerifiedBadge tipoUsuario={item.creador_tipo_usuario} />
-                        </small>
-                      ) : isTraining(item) ? (
-                        <small className="verified-name">
-                          Por {item.username} - {item.total_series} series - {item.total_ejercicios} ejercicios
-                          <VerifiedBadge tipoUsuario={item.tipo_usuario} />
-                        </small>
-                      ) : (
-                        <small>{getSubtitle(item)}</small>
-                      )}
-                      {isRoutine(item) && item.grupos_musculares.length > 0 ? (
-                        <div className="trend-tags">
-                          {item.grupos_musculares.slice(0, 3).map((group) => (
-                            <span key={group}>{group}</span>
-                          ))}
-                        </div>
-                      ) : null}
-                      {isTraining(item) && item.descripcion ? (
-                        <p>{item.descripcion}</p>
-                      ) : null}
-                    </div>
-                    <div className="trend-row-side">
-                      <span>{getMetricText(selectedConfig.key, item)}</span>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          ) : (
-            <article className="empty-state discover-empty">
-              <p>{selectedConfig.empty}</p>
-              <small>Cuando haya mas actividad, este top se llena solo.</small>
-            </article>
-          )}
+          {renderSelected(selectedConfig)}
         </section>
       ) : null}
 
-      {!loading && !error && !selectedConfig ? (
-        <section className="empty-state discover-empty">
-          <p>Elegí una categoría de tendencias para ver el ranking.</p>
-          <img
-            className="trend-empty-image"
-            src={trendsEmptyBodybuilder}
-            alt="Fisicoculturista posando"
-          />
+      {!loading && !error && !selectedConfig && trends ? (
+        <section className="gm-trend-overview" aria-label="Resumen de tendencias">
+          {TREND_CONFIGS.map((config, index) => {
+            const items = trends[config.key] ?? [];
+            const topValue = Math.max(1, items[0] ? getMetricValue(config.key, items[0]) : 1);
+            return (
+              <article key={config.key} className="gm-trend-preview gm-reveal gm-lift" style={stagger(index + 4)}>
+                <header>
+                  <span className="gm-icon-badge">
+                    <GmIcon name={config.icon} />
+                  </span>
+                  <div>
+                    <h3>{config.short}</h3>
+                    <small>{config.subtitle}</small>
+                  </div>
+                </header>
+                {items.length === 0 ? (
+                  <p className="gm-trend-preview-empty">{config.empty}</p>
+                ) : (
+                  <ol>
+                    {items.slice(0, 3).map((item, itemIndex) => {
+                      const avatar = getAvatar(item);
+                      const value = getMetricValue(config.key, item);
+                      return (
+                        <li key={getItemKey(item)}>
+                          <span className={`gm-mini-rank r${itemIndex + 1}`}>{itemIndex + 1}</span>
+                          <UserAvatar username={avatar.username} photoUrl={avatar.photo} className="gm-avatar gm-mini-avatar" />
+                          <span className="gm-mini-name">{getTitle(item)}</span>
+                          <span className="gm-mini-bar" aria-hidden="true">
+                            <i style={stagger(index + itemIndex + 4, { width: `${Math.max(6, Math.round((value / topValue) * 100))}%` })} />
+                          </span>
+                          <b>{formatMetric(config.key, value)}</b>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+                <button type="button" className="gm-trend-preview-cta" onClick={() => selectTrend(config)}>
+                  Ver el top 10
+                  <GmIcon name="arrowRight" />
+                </button>
+              </article>
+            );
+          })}
         </section>
       ) : null}
     </>

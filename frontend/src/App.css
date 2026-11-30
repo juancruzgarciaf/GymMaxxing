@@ -5953,7 +5953,7 @@ button.discover-module-card:hover,
   span,
   strong,
   small
-) {
+):is(:not(:is(.gm, .gm-scope) *), .gm-legacy *) {
   color: #111827;
 }
 
@@ -5977,7 +5977,7 @@ button.discover-module-card:hover,
   .metric-box,
   .exercise-preview-list,
   .routine-folder-menu
-) {
+):is(:not(:is(.gm, .gm-scope) *), .gm-legacy *) {
   border-color: #d9e2ea;
   background: #ffffff;
   color: #111827;

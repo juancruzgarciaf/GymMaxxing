@@ -18,7 +18,7 @@ import Login from "./pages/Login";
 import Perfil from "./pages/Perfil";
 import Pro from "./pages/Pro";
 import Register from "./pages/Register";
-import NotificationSettingsPanel from "./components/NotificationSettingsPanel";
+import Ajustes from "./pages/Ajustes";
 import AppSidebar, { type SidebarItemKey } from "./components/AppSidebar";
 import NotificationsDrawer from "./components/NotificationsDrawer";
 import GymBroxx from "./components/GymBroxx/GymBroxx";
@@ -26,6 +26,8 @@ import GymBroxx from "./components/GymBroxx/GymBroxx";
 import RutinaCompartida from "./pages/RutinaCompartida";
 import Rutinas from "./pages/Rutinas";
 import { API_URL } from "./lib/api";
+// Va al final para que la capa visual nueva pise a los estilos viejos.
+import "./styles/gm.css";
 
 type AuthScreen = "login" | "register";
 type MainScreen =
@@ -827,13 +829,14 @@ function App() {
           ) : null}
         </div>
         {mainScreen === "ajustes" ? (
-          <main className="page-shell settings-page-shell">
-            <section className="page-hero compact settings-page-hero">
-              <h1>Configuración</h1>
-              <p className="subtitle">Elegí qué avisos querés recibir y por dónde.</p>
-            </section>
-            <NotificationSettingsPanel authToken={authToken} onAuthExpired={handleAuthExpired} />
-          </main>
+          <Ajustes
+            usuario={usuario}
+            authToken={authToken}
+            themeMode={themeMode}
+            onToggleTheme={toggleTheme}
+            onOpenProfile={openOwnProfileFromTopbar}
+            onAuthExpired={handleAuthExpired}
+          />
         ) : null}
         {mainScreen === "entrenamiento" && currentTraining ? (
           <EntrenamientoDetalle

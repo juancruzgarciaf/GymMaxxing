@@ -3,6 +3,7 @@ import { optionalAuth, requireAuth } from "../middleware/auth.middleware";
 import {
   searchUsers,
   getTrends,
+  getAthletes,
   getUserProfile,
   getUserProfileByUsername,
   getFollowers,
@@ -24,6 +25,7 @@ const profilePhotoUpload = createImageUpload("profiles");
 
 router.get("/search", searchUsers);
 router.get("/trends", getTrends);
+router.get("/atletas", getAthletes);
 router.get("/profile/:username", optionalAuth, getUserProfileByUsername);
 router.get("/:id/profile", optionalAuth, getUserProfile);
 router.get("/:id/followers", getFollowers);

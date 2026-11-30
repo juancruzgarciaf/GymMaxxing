@@ -20,6 +20,9 @@ import {
   type MusicaPlaylist,
 } from "../lib/musica";
 import { API_URL } from "../lib/api";
+import PageHero from "../components/gm/PageHero";
+import GmIcon, { type GmIconName } from "../components/gm/GmIcon";
+import { stagger } from "../lib/gm";
 
 type Ejercicio = {
   id_ejercicio: number;
@@ -2510,58 +2513,86 @@ function Entrenamiento({
     );
   }
 
+  const pasos: Array<{ icon: GmIconName; title: string; text: string }> = [
+    { icon: "timer", title: "Arrancás la sesión", text: "Se prende el cronómetro y queda guardada aunque cierres la pestaña." },
+    { icon: "plus", title: "Sumás ejercicios", text: "Los mismos del editor de rutinas, más los tuyos propios." },
+    { icon: "check", title: "Completás las series", text: "Marcás cada serie y el descanso arranca solo." },
+    { icon: "save", title: "La guardás", text: "Le ponés nombre y, si te gustó, la guardás como rutina." },
+  ];
+
   return (
-    <main className="app">
+    <main className="gm gm-train">
       {renderToast()}
-      <section className="hero">
-        <h1>Entrenamiento</h1>
-        <p className="subtitle">
-          Arranca una sesion vacia, agrega ejercicios sobre la marcha y guardala despues si vale
-          la pena repetirla.
+      <PageHero
+        eyebrow="Entrenamiento libre"
+        title="¿Listo para entrenar?"
+        subtitle="Arrancá una sesión en blanco, sumá ejercicios sobre la marcha y guardala después si vale la pena repetirla."
+      />
+
+      {loading ? (
+        <p className="gm-notice gm-fade" role="status">
+          <GmIcon name="clock" />
+          Cargando tus datos...
         </p>
-      </section>
+      ) : null}
 
-      {loading ? <p className="status">Cargando datos...</p> : null}
-
-      <section className="panel two-cols">
-        <article className="box training-launch-card">
-          <h2>Comenzar desde cero</h2>
-          <p className="helper-text">
-            Esto crea una sesion activa sin rutina base. Desde ahi puedes sumar o quitar ejercicios
-            mientras entrenas.
-          </p>
-
-          <img
-            src={bodybuilderFlexSample}
-            alt=""
-            aria-hidden="true"
-            className="training-launch-figure"
-          />
-
-          <div className="actions-row">
+      <section className="gm-train-layout">
+        <article className="gm-train-cta gm-reveal" style={stagger(3)}>
+          <div className="gm-train-cta-glow" aria-hidden="true" />
+          <div className="gm-train-cta-copy">
+            <span className="gm-train-live">
+              <i aria-hidden="true" />
+              Sesión en blanco
+            </span>
+            <h2>Empezá ahora y armala sobre la marcha</h2>
+            <p>Sin rutina base: elegís cada ejercicio mientras entrenás. El cronómetro y los descansos corren solos.</p>
+            <div className="gm-train-chips">
+              <span>
+                <GmIcon name="timer" /> Cronómetro
+              </span>
+              <span>
+                <GmIcon name="clock" /> Descansos
+              </span>
+              <span>
+                <GmIcon name="medal" /> Récords
+              </span>
+            </div>
             <button
               type="button"
-              className="btn"
+              className="gm-btn shine gm-train-start"
               onClick={() => void comenzarEntrenamiento()}
               disabled={loading}
             >
-              Comenzar entrenamiento vacio
+              <GmIcon name="play" />
+              Empezar entrenamiento
             </button>
           </div>
+          <img src={bodybuilderFlexSample} alt="" aria-hidden="true" className="gm-train-figure" />
         </article>
 
-        <article className="box">
-          <h2>Como funciona</h2>
-          <p className="helper-text">1. Empiezas una sesion con cronometro e ID propios.</p>
-          <p className="helper-text">2. Agregas ejercicios igual que en el editor de rutinas.</p>
-          <p className="helper-text">3. Ejecutas las series en la misma pantalla.</p>
-          <p className="helper-text">
-            4. Al completar, eliges nombre y descripcion, y opcionalmente la guardas como rutina.
-          </p>
-        </article>
+        <aside className="gm-surface gm-train-steps gm-reveal" style={stagger(4)}>
+          <h2>Cómo funciona</h2>
+          <ol>
+            {pasos.map((paso, index) => (
+              <li key={paso.title} className="gm-reveal" style={stagger(index + 5)}>
+                <span className="gm-train-step-num">
+                  <GmIcon name={paso.icon} />
+                </span>
+                <span>
+                  <strong>
+                    {index + 1}. {paso.title}
+                  </strong>
+                  <small>{paso.text}</small>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </aside>
       </section>
-      {renderDiscardModal()}
-      {renderStaleTrainingModal()}
+      <div className="gm-legacy">
+        {renderDiscardModal()}
+        {renderStaleTrainingModal()}
+      </div>
     </main>
   );
 }

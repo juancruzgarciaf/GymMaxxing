@@ -6,6 +6,9 @@ import { useNavigate } from "react-router-dom";
 import type { Gimnasio } from "../types";
 import VerifiedBadge from "../components/VerifiedBadge";
 import { API_URL } from "../lib/api";
+import PageHero from "../components/gm/PageHero";
+import GmIcon from "../components/gm/GmIcon";
+import { stagger } from "../lib/gm";
 
 const API = API_URL;
 
@@ -19,12 +22,12 @@ const FALLBACK_POSITION: Position = { lat: -34.4587, lng: -58.9142 };
 
 const getLocationErrorMessage = (err: GeolocationPositionError) => {
   if (err.code === err.PERMISSION_DENIED) {
-    return "No diste permiso de ubicacion, asi que te mostramos gimnasios en Pilar. Move el mapa y toca \"Buscar en esta zona\".";
+    return "No diste permiso de ubicación, así que te mostramos gimnasios en Pilar. Mové el mapa y tocá \"Buscar en esta zona\".";
   }
   if (err.code === err.TIMEOUT) {
-    return "Tu ubicacion tardo demasiado en llegar, asi que te mostramos gimnasios en Pilar. Move el mapa y toca \"Buscar en esta zona\".";
+    return "Tu ubicación tardó demasiado en llegar, así que te mostramos gimnasios en Pilar. Mové el mapa y tocá \"Buscar en esta zona\".";
   }
-  return "No pudimos obtener tu ubicacion, asi que te mostramos gimnasios en Pilar. Move el mapa y toca \"Buscar en esta zona\".";
+  return "No pudimos obtener tu ubicación, así que te mostramos gimnasios en Pilar. Mové el mapa y tocá \"Buscar en esta zona\".";
 };
 
 type MapCenterTrackerProps = {
@@ -61,6 +64,20 @@ const parseError = async (res: Response, fallback: string) => {
   }
 };
 
+// Distancia en línea recta (fórmula de haversine), en kilómetros.
+const distanceKm = (a: Position, b: Position) => {
+  const toRad = (value: number) => (value * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(h));
+};
+
+const formatDistance = (km: number) => {
+  const meters = Math.max(50, Math.round((km * 1000) / 50) * 50);
+  return meters < 1000 ? `${meters} m` : `${km.toLocaleString("es-AR", { maximumFractionDigits: 1 })} km`;
+};
+
 const getGymInitial = (name: string) => name.trim().charAt(0).toUpperCase() || "G";
 
 const createGymIcon = (name: string) =>
@@ -90,10 +107,20 @@ function Gimnasios({ onBack }: GimnasiosProps) {
 
   const loading = loadingLocation || loadingGyms;
 
-  const sortedGimnasios = useMemo(
-    () => gimnasios.slice().sort((a, b) => a.nombre.localeCompare(b.nombre)),
-    [gimnasios],
-  );
+  const [selectedGymId, setSelectedGymId] = useState<string | null>(null);
+
+  // Ordenados por cercanía a tu ubicación (o a la de referencia si no diste permiso).
+  const sortedGimnasios = useMemo(() => {
+    const origin = userPosition;
+    return gimnasios
+      .map((gym) => ({
+        gym,
+        distance: origin ? distanceKm(origin, { lat: gym.latitud, lng: gym.longitud }) : null,
+      }))
+      .sort((a, b) =>
+        a.distance != null && b.distance != null ? a.distance - b.distance : a.gym.nombre.localeCompare(b.gym.nombre),
+      );
+  }, [gimnasios, userPosition]);
 
   const buscarGimnasios = async (position: Position) => {
     try {
@@ -130,7 +157,7 @@ function Gimnasios({ onBack }: GimnasiosProps) {
     };
 
     if (!navigator.geolocation) {
-      setLocationNotice("Tu navegador no permite usar geolocalizacion, asi que te mostramos gimnasios en Pilar.");
+      setLocationNotice("Tu navegador no permite usar la ubicación, así que te mostramos gimnasios en Pilar.");
       startAt(FALLBACK_POSITION);
       return;
     }
@@ -173,6 +200,7 @@ function Gimnasios({ onBack }: GimnasiosProps) {
   };
 
   const focusGymOnMap = (gym: Gimnasio) => {
+    setSelectedGymId(gym.id);
     setSearchCenter({ lat: gym.latitud, lng: gym.longitud });
     setMapCenter({ lat: gym.latitud, lng: gym.longitud });
 
@@ -182,38 +210,43 @@ function Gimnasios({ onBack }: GimnasiosProps) {
   };
 
   return (
-    <main className="page-shell gyms-page">
-      <section className="page-hero compact discover-branch-hero">
-        {onBack ? (
-          <button type="button" className="btn secondary" onClick={onBack}>
-            Volver
+    <main className="gm gm-gyms">
+      <PageHero
+        onBack={onBack}
+        backLabel="Descubrir"
+        eyebrow="Gimnasios"
+        title="Gimnasios cerca tuyo"
+        subtitle="Mové el mapa a cualquier zona y buscá de nuevo. Tocá un gimnasio para verlo en el mapa."
+        actions={
+          <button type="button" className="gm-btn" onClick={handleBuscarEnZona} disabled={!mapCenter || loading}>
+            <GmIcon name="search" />
+            {loadingGyms ? "Buscando..." : "Buscar en esta zona"}
           </button>
-        ) : null}
-        <div className="gyms-title-row">
-          <div>
-            <h1>Gimnasios cercanos</h1>
-            <p className="subtitle">Encuentra gimnasios cerca de tu ubicacion actual.</p>
-          </div>
-          <div className="gyms-actions">
-            <button
-              type="button"
-              className="btn"
-              onClick={handleBuscarEnZona}
-              disabled={!mapCenter || loading}
-            >
-              {loadingGyms ? "Buscando..." : "Buscar en esta zona"}
-            </button>
-          </div>
-        </div>
-      </section>
+        }
+      />
 
-      {loadingLocation ? <div className="status">Buscando gimnasios cercanos...</div> : null}
-      {locationNotice ? <div className="status">{locationNotice}</div> : null}
-      {error ? <div className="status error">{error}</div> : null}
+      {loadingLocation ? (
+        <p className="gm-notice gm-fade" role="status">
+          <GmIcon name="pin" />
+          Buscando tu ubicación...
+        </p>
+      ) : null}
+      {locationNotice ? (
+        <p className="gm-notice gm-fade" role="status">
+          <GmIcon name="info" />
+          {locationNotice}
+        </p>
+      ) : null}
+      {error ? (
+        <p className="gm-notice error" role="alert">
+          <GmIcon name="info" />
+          {error}
+        </p>
+      ) : null}
 
       {userPosition ? (
-        <section className="gyms-layout">
-          <div className="gyms-map-shell">
+        <section className="gyms-layout gm-gyms-layout">
+          <div className="gyms-map-shell gm-gyms-map gm-reveal" style={stagger(3)}>
             <MapContainer
               center={[userPosition.lat, userPosition.lng]}
               zoom={14}
@@ -265,28 +298,45 @@ function Gimnasios({ onBack }: GimnasiosProps) {
             </MapContainer>
           </div>
 
-          <aside className="box gyms-list">
-            <div className="gyms-list-head">
+          <aside className="gm-gyms-list gm-reveal" style={stagger(4)}>
+            <div className="gm-gyms-list-head">
               <h2>Resultados</h2>
-              <span>{loadingGyms ? "Buscando..." : `${gimnasios.length} gimnasio(s)`}</span>
+              <span className="gm-tag accent">
+                {loadingGyms ? "Buscando..." : `${gimnasios.length} ${gimnasios.length === 1 ? "gimnasio" : "gimnasios"}`}
+              </span>
             </div>
             {sortedGimnasios.length === 0 && !loadingGyms ? (
-              <p className="helper-text">No hay gimnasios para mostrar en esta zona.</p>
+              <div className="gm-empty">
+                <GmIcon name="pin" />
+                <strong>No hay gimnasios en esta zona</strong>
+                <span>Mové el mapa y tocá "Buscar en esta zona".</span>
+              </div>
             ) : null}
-            {sortedGimnasios.map((gym) => (
-              <button
-                key={gym.id}
-                type="button"
-                className="gym-list-item"
-                onClick={() => focusGymOnMap(gym)}
-              >
-                <div>
-                  <strong>{gym.nombre}</strong>
-                  <span>{gym.direccion || "Sin direccion disponible"}</span>
-                </div>
-                <small>Local</small>
-              </button>
-            ))}
+            <ul className={loadingGyms ? "is-loading" : ""}>
+              {sortedGimnasios.map(({ gym, distance }, index) => (
+                <li key={gym.id} className="gm-fade" style={stagger(index)}>
+                  <button
+                    type="button"
+                    className={`gm-gym-row ${selectedGymId === gym.id ? "active" : ""}`}
+                    onClick={() => focusGymOnMap(gym)}
+                  >
+                    <span className="gm-gym-initial" aria-hidden="true">
+                      {getGymInitial(gym.nombre)}
+                    </span>
+                    <span className="gm-gym-copy">
+                      <strong>{gym.nombre}</strong>
+                      <small>{gym.direccion || "Sin dirección cargada"}</small>
+                      {gym.perfil ? (
+                        <span className="gm-gym-linked">
+                          <GmIcon name="verified" />@{gym.perfil.username}
+                        </span>
+                      ) : null}
+                    </span>
+                    {distance != null ? <span className="gm-gym-distance">{formatDistance(distance)}</span> : null}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </aside>
         </section>
       ) : null}

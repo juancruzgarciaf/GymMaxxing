@@ -10,6 +10,10 @@ import { TITLE_MAX_LENGTH, limitTitle } from "../lib/textLimits";
 import type { DiscoverRoutineSummary, RoutineExerciseDetailed, RoutineSummary, Usuario } from "../types";
 import VerifiedBadge from "../components/VerifiedBadge";
 import { API_URL } from "../lib/api";
+import PageHero from "../components/gm/PageHero";
+import GmIcon from "../components/gm/GmIcon";
+import UserAvatar from "../components/UserAvatar";
+import { stagger } from "../lib/gm";
 
 type DescubrirRutinasProps = {
   usuario: Usuario;
@@ -22,12 +26,21 @@ type TipoCreador = "todos" | "usuario" | "entrenador" | "gimnasio";
 type SaveRoutineMode = "guardar" | "copiar";
 
 const API = API_URL;
+// Tono de color estable por grupo muscular para la franja de cada tarjeta.
+const hueFor = (value: string) => {
+  let hash = 0;
+  for (const char of value.toLowerCase()) {
+    hash = (hash * 31 + char.charCodeAt(0)) % 360;
+  }
+  return hash;
+};
+
 const ORDEN_OPTIONS: Array<{ value: OrdenDiscover; label: string }> = [
-  { value: "recientes", label: "Mas nuevas" },
+  { value: "recientes", label: "Más nuevas" },
   { value: "populares", label: "Populares" },
-  { value: "copiadas", label: "Mas copiadas" },
-  { value: "guardadas", label: "Mas guardadas" },
-  { value: "random", label: "Random" },
+  { value: "copiadas", label: "Más copiadas" },
+  { value: "guardadas", label: "Más guardadas" },
+  { value: "random", label: "Al azar" },
 ];
 
 function LikeIcon() {
@@ -310,40 +323,48 @@ function DescubrirRutinas({ usuario, onBack, onOpenProfile }: DescubrirRutinasPr
   }, [detalleRutinaId]);
 
   return (
-    <main className="page-shell">
-      <section className={`page-hero compact ${onBack ? "discover-branch-hero" : ""}`}>
-        {onBack ? (
-          <button type="button" className="btn secondary" onClick={onBack}>
-            Volver
-          </button>
-        ) : null}
-        <div>
-          <h1>Explora rutinas nuevas</h1>
-          <p className="subtitle">
-            Aqui aparecen rutinas publicas de otros usuarios para descubrir, ver y copiar.
-          </p>
-        </div>
-      </section>
+    <main className="gm gm-discover-routines">
+      <PageHero
+        onBack={onBack}
+        backLabel="Descubrir"
+        eyebrow="Rutinas"
+        title="Rutinas de la comunidad"
+        subtitle="Rutinas públicas de otros usuarios, coaches y gimnasios. Miralas y copiá las que te sirvan a tu biblioteca."
+      />
 
-      {error ? <div className="status error">{error}</div> : null}
-      {mensaje ? <div className="status ok">{mensaje}</div> : null}
+      {error ? (
+        <p className="gm-notice error" role="alert">
+          <GmIcon name="info" />
+          {error}
+        </p>
+      ) : null}
+      {mensaje ? (
+        <p className="gm-notice ok" role="status">
+          <GmIcon name="check" />
+          {mensaje}
+        </p>
+      ) : null}
 
-      <section className="box discover-controls">
-        <div className="discover-main-filters">
-          <input
-            className="field"
-            placeholder="Buscar por nombre de rutina"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                void fetchDescubrirRutinas();
-              }
-            }}
-          />
+      <section className="gm-surface gm-filters gm-reveal" style={stagger(3)}>
+        <div className="gm-filters-row">
+          <label className="gm-search gm-filters-search">
+            <GmIcon name="search" />
+            <input
+              placeholder="Buscar por nombre de rutina"
+              aria-label="Buscar por nombre de rutina"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  void fetchDescubrirRutinas();
+                }
+              }}
+            />
+          </label>
 
           <select
-            className="field"
+            className="gm-select"
+            aria-label="Ordenar por"
             value={orden}
             onChange={(event) => setOrden(event.target.value as OrdenDiscover)}
           >
@@ -355,9 +376,11 @@ function DescubrirRutinas({ usuario, onBack, onOpenProfile }: DescubrirRutinasPr
           </select>
 
           <select
-            className="field"
+            className="gm-select"
+            aria-label="Tipo de creador"
             value={tipoCreador}
             onChange={(event) => setTipoCreador(event.target.value as TipoCreador)}
+            disabled={rutinasOficiales}
           >
             <option value="todos">Todos los creadores</option>
             <option value="usuario">Usuarios</option>
@@ -365,55 +388,57 @@ function DescubrirRutinas({ usuario, onBack, onOpenProfile }: DescubrirRutinasPr
             <option value="gimnasio">Gimnasios</option>
           </select>
 
-          <button type="button" className="btn" onClick={() => void fetchDescubrirRutinas()}>
+          <button type="button" className="gm-btn" onClick={() => void fetchDescubrirRutinas()} disabled={loading}>
+            <GmIcon name="filter" />
             Aplicar
-          </button>
-          <button type="button" className="btn secondary" onClick={handleResetFiltros}>
-            Limpiar
           </button>
         </div>
 
-        <div className="discover-switches">
-          <label className="discover-check">
-            <input
-              type="checkbox"
-              checked={rutinasOficiales}
-              onChange={(event) => setRutinasOficiales(event.target.checked)}
-            />
-            Rutinas oficiales
-          </label>
-
-          <label className="discover-check">
-            <input
-              type="checkbox"
-              checked={excludeFollowing}
-              onChange={(event) => setExcludeFollowing(event.target.checked)}
-            />
-            Excluir rutinas de seguidos
-          </label>
-
+        <div className="gm-filters-row secondary">
           <button
             type="button"
-            className={`btn secondary discover-muscle-toggle ${showMuscleFilters ? "active" : ""}`}
+            className={`gm-toggle-pill ${rutinasOficiales ? "on" : ""}`}
+            aria-pressed={rutinasOficiales}
+            onClick={() => setRutinasOficiales((prev) => !prev)}
+          >
+            <GmIcon name={rutinasOficiales ? "check" : "verified"} />
+            Solo oficiales
+          </button>
+          <button
+            type="button"
+            className={`gm-toggle-pill ${excludeFollowing ? "on" : ""}`}
+            aria-pressed={excludeFollowing}
+            onClick={() => setExcludeFollowing((prev) => !prev)}
+          >
+            <GmIcon name={excludeFollowing ? "check" : "users"} />
+            Excluir a los que sigo
+          </button>
+          <button
+            type="button"
+            className={`gm-toggle-pill ${showMuscleFilters || selectedGroups.length > 0 ? "on" : ""}`}
             onClick={() => setShowMuscleFilters((prev) => !prev)}
             aria-expanded={showMuscleFilters}
           >
-            {selectedGroups.length > 0
-              ? `Filtrar por musculo (${selectedGroups.length})`
-              : "Filtrar por musculo"}
+            <GmIcon name="target" />
+            {selectedGroups.length > 0 ? `Músculos (${selectedGroups.length})` : "Filtrar por músculo"}
+          </button>
+          <button type="button" className="gm-link-btn" onClick={handleResetFiltros}>
+            Limpiar filtros
           </button>
         </div>
 
         {showMuscleFilters ? (
-          <div className="muscle-chips discover-muscles">
+          <div className="gm-muscle-picker">
             {availableGroups.length === 0 ? (
-              <span className="helper-text">No hay grupos musculares para filtrar.</span>
+              <span className="gm-muted">No hay grupos musculares para filtrar.</span>
             ) : (
-              availableGroups.map((group) => (
+              availableGroups.map((group, index) => (
                 <button
                   type="button"
                   key={group}
-                  className={`muscle-chip-btn ${selectedGroups.includes(group) ? "active" : ""}`}
+                  style={stagger(index)}
+                  className={`gm-muscle-option ${selectedGroups.includes(group) ? "on" : ""}`}
+                  aria-pressed={selectedGroups.includes(group)}
                   onClick={() => handleToggleGroup(group)}
                 >
                   {group}
@@ -424,68 +449,119 @@ function DescubrirRutinas({ usuario, onBack, onOpenProfile }: DescubrirRutinasPr
         ) : null}
       </section>
 
-      {loading ? <div className="status">Cargando rutinas...</div> : null}
+      <div className="gm-results-head">
+        <h2>{loading ? "Buscando rutinas..." : `${rutinas.length} ${rutinas.length === 1 ? "rutina" : "rutinas"}`}</h2>
+      </div>
 
-      <section className="discover-grid">
-        {rutinas.map((rutina) => (
-          <article key={rutina.id_rutina} className="discover-card">
-            <div className="discover-card-head">
-              <h2>{rutina.nombre}</h2>
-              <small className="verified-name">
-                por {rutina.creador_username}
-                <VerifiedBadge tipoUsuario={rutina.creador_tipo_usuario} />
-              </small>
-            </div>
+      <section className={`gm-routine-grid ${loading ? "is-loading" : ""}`}>
+        {loading && rutinas.length === 0
+          ? [0, 1, 2, 3, 4, 5].map((index) => <span key={index} className="gm-skeleton" style={{ height: 250 }} />)
+          : null}
 
-            <p className="discover-description">{rutina.descripcion || "Sin descripcion"}</p>
-
-            <div className="detail-meta">
-              <span>{rutina.total_ejercicios} ejercicios</span>
-              <span>{rutina.save_count} guardados</span>
-              <span>{rutina.copy_count} copias</span>
-            </div>
-
-            <div className="muscle-chips">
-              {rutina.grupos_musculares.length === 0 ? (
-                <span className="muscle-chip">Sin grupos</span>
-              ) : (
-                rutina.grupos_musculares.map((grupo) => (
-                  <span key={`${rutina.id_rutina}-${grupo}`} className="muscle-chip">
-                    {grupo}
+        {rutinas.map((rutina, index) => {
+          const oficial = /gymmaxxing|oficial/i.test(rutina.creador_username) || /^oficial\b/i.test(rutina.nombre);
+          const grupos = rutina.grupos_musculares;
+          return (
+            <article
+              key={rutina.id_rutina}
+              className="gm-routine-tile gm-reveal gm-lift"
+              style={stagger(Math.min(index, 12) + 4, { ["--hue" as string]: hueFor(grupos[0] ?? rutina.nombre) })}
+            >
+              <header className="gm-routine-tile-head">
+                <UserAvatar
+                  username={rutina.creador_username}
+                  photoUrl={rutina.creador_foto_perfil_url}
+                  className="gm-avatar gm-routine-author-avatar"
+                />
+                <button
+                  type="button"
+                  className="gm-routine-author"
+                  onClick={() => onOpenProfile?.(rutina.creador_username)}
+                  disabled={!onOpenProfile}
+                >
+                  <span className="verified-name">
+                    {rutina.creador_username}
+                    <VerifiedBadge tipoUsuario={rutina.creador_tipo_usuario} />
                   </span>
-                ))
-              )}
-            </div>
+                  <small>{rutina.creador_seguido ? "Lo seguís" : "Creador"}</small>
+                </button>
+                {oficial ? (
+                  <span className="gm-tag accent">
+                    <GmIcon name="verified" />
+                    Oficial
+                  </span>
+                ) : null}
+              </header>
 
-            <div className="actions-row">
-              <button
-                type="button"
-                className="btn secondary"
-                onClick={() => void abrirDetalle(rutina)}
-              >
-                Ver rutina
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => openSaveRoutineModal(rutina, "copiar")}
-              >
-                Copiar rutina
-              </button>
-            </div>
-          </article>
-        ))}
+              <h3>{rutina.nombre.replace(/^oficial\s*-\s*/i, "")}</h3>
+              <p>{rutina.descripcion || "Sin descripción"}</p>
+
+              <div className="gm-routine-muscles">
+                {grupos.length === 0 ? (
+                  <span className="gm-tag">Sin grupos</span>
+                ) : (
+                  <>
+                    {grupos.slice(0, 4).map((grupo) => (
+                      <span key={`${rutina.id_rutina}-${grupo}`} className="gm-tag">
+                        {grupo}
+                      </span>
+                    ))}
+                    {grupos.length > 4 ? <span className="gm-tag">+{grupos.length - 4}</span> : null}
+                  </>
+                )}
+              </div>
+
+              <dl className="gm-routine-stats">
+                <div title="Ejercicios">
+                  <dt>
+                    <GmIcon name="dumbbell" />
+                  </dt>
+                  <dd>{rutina.total_ejercicios} ejercicios</dd>
+                </div>
+                <div title="Guardados">
+                  <dt>
+                    <GmIcon name="bookmark" />
+                  </dt>
+                  <dd>{rutina.save_count}</dd>
+                </div>
+                <div title="Copias">
+                  <dt>
+                    <GmIcon name="copy" />
+                  </dt>
+                  <dd>{rutina.copy_count}</dd>
+                </div>
+                <div title="Likes">
+                  <dt>
+                    <GmIcon name="heart" />
+                  </dt>
+                  <dd>{rutina.likes_count}</dd>
+                </div>
+              </dl>
+
+              <div className="gm-routine-actions">
+                <button type="button" className="gm-btn ghost small" onClick={() => void abrirDetalle(rutina)}>
+                  Ver rutina
+                </button>
+                <button type="button" className="gm-btn small" onClick={() => openSaveRoutineModal(rutina, "copiar")}>
+                  <GmIcon name="copy" />
+                  Copiar
+                </button>
+              </div>
+            </article>
+          );
+        })}
 
         {!loading && rutinas.length === 0 ? (
-          <article className="empty-state discover-empty">
-            <p>No hay rutinas para este filtro</p>
-            <small>Prueba cambiando filtros o el orden de resultados.</small>
-          </article>
+          <div className="gm-empty gm-routine-grid-empty">
+            <GmIcon name="search" />
+            <strong>No hay rutinas para este filtro</strong>
+            <span>Probá cambiando los filtros o el orden de los resultados.</span>
+          </div>
         ) : null}
       </section>
 
       {detalleRutinaId != null ? (
-        <div className="modal-backdrop" role="presentation" onClick={closeDetailModal}>
+        <div className="modal-backdrop gm-legacy" role="presentation" onClick={closeDetailModal}>
           <section
             className="modal-card discover-detail-modal"
             role="dialog"
@@ -606,7 +682,7 @@ function DescubrirRutinas({ usuario, onBack, onOpenProfile }: DescubrirRutinasPr
       ) : null}
 
       {copiarModalRutinaId != null ? (
-        <div className="modal-backdrop" role="presentation" onClick={closeCopyModal}>
+        <div className="modal-backdrop gm-legacy" role="presentation" onClick={closeCopyModal}>
           <section
             className="modal-card save-name-modal"
             role="dialog"

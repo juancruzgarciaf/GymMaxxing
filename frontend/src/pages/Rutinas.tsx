@@ -20,6 +20,9 @@ import MusicaEditor from "../components/MusicaEditor";
 import { guardarPlaylistRutina, playlistDesdeCampos, type MusicaPlaylist } from "../lib/musica";
 import { setTypeShortLabel } from "../lib/setTypeShort";
 import { API_URL } from "../lib/api";
+import PageHero from "../components/gm/PageHero";
+import GmIcon from "../components/gm/GmIcon";
+import { initialOf, stagger } from "../lib/gm";
 
 type Rutina = {
   id_rutina: number;
@@ -1949,16 +1952,26 @@ function Rutinas({
     <button
       key={rutina.id_rutina}
       type="button"
-      className={`list-item ${selectedRutinaId === rutina.id_rutina ? "active" : ""}`}
+      className={`gm-routine-row ${selectedRutinaId === rutina.id_rutina ? "active" : ""}`}
       onClick={() => {
         setSelectedRutinaId(rutina.id_rutina);
         setDetailMenuOpen(false);
       }}
+      aria-current={selectedRutinaId === rutina.id_rutina ? "true" : undefined}
     >
-      <span>
-        {rutina.nombre}
+      <span className="gm-routine-initial" aria-hidden="true">
+        {initialOf(rutina.nombre)}
       </span>
-      <small>{rutina.descripcion || "Sin descripcion"}</small>
+      <span className="gm-routine-copy">
+        <strong>{rutina.nombre}</strong>
+        <small>{rutina.descripcion || "Sin descripción"}</small>
+      </span>
+      <span className="gm-routine-meta">
+        {rutina.duracion_estimada ? <small>{rutina.duracion_estimada} min</small> : null}
+        <span title={rutina.visible_en_descubrir ? "Visible en Descubrir" : "Privada"}>
+          <GmIcon name={rutina.visible_en_descubrir ? "globe" : "lock"} />
+        </span>
+      </span>
     </button>
   );
 
@@ -2760,40 +2773,61 @@ function Rutinas({
   };
 
   return (
-    <main className="app">
+    <main className="app gm-rutinas">
       {renderToast()}
-      <section className="hero rutinas-hero">
-        <div className="rutinas-hero-copy">
-          <h1>Tus rutinas</h1>
-          <p className="helper-text">
-            Crea rutinas manuales o pedile una propuesta a Gemini para revisar un borrador antes
-            de guardarlo en tu biblioteca.
-          </p>
-        </div>
-        <button
-          className="btn rutinas-gemini-btn"
-          type="button"
-          onClick={abrirGeminiPanelLimpio}
-          aria-label="Generar rutina con Gemini (nuevo)"
-          title="Generar rutina con Gemini"
+      <div className="gm gm-inline">
+        <PageHero
+          eyebrow="Tu biblioteca"
+          title="Tus rutinas"
+          subtitle="Armalas a mano o pedile una propuesta a Gemini y revisá el borrador antes de guardarlo."
+          actions={
+            <>
+              <button
+                className="gm-btn ghost gm-gemini-cta"
+                type="button"
+                onClick={abrirGeminiPanelLimpio}
+                aria-label="Generar rutina con Gemini (nuevo)"
+              >
+                <GeminiSparkIcon />
+                Generar con IA
+                <span className="gm-new-badge" aria-hidden="true">
+                  Nuevo
+                </span>
+              </button>
+              <button className="gm-btn" type="button" onClick={abrirEditorNuevaRutina}>
+                <GmIcon name="plus" />
+                Nueva rutina
+              </button>
+            </>
+          }
         >
-          <GeminiSparkIcon />
-          <span className="rutinas-new-badge" aria-hidden="true">
-            Nuevo
-          </span>
-        </button>
-      </section>
+          <div className="gm-rutinas-stats gm-reveal" style={stagger(4)}>
+            <span>
+              <strong>{rutinas.length}</strong> {rutinas.length === 1 ? "rutina" : "rutinas"}
+            </span>
+            <span>
+              <strong>{carpetas.length}</strong> {carpetas.length === 1 ? "carpeta" : "carpetas"}
+            </span>
+            <span>
+              <strong>{rutinas.filter((rutina) => rutina.visible_en_descubrir).length}</strong> en Descubrir
+            </span>
+          </div>
+        </PageHero>
+      </div>
 
       {loading && <p className="status">Cargando datos...</p>}
       <section className="panel two-cols rutinas-main-panels">
-        <article className="box rutinas-list-box">
+        <article className="box rutinas-list-box gm-scope gm-library gm-reveal" style={stagger(5)}>
           <div className="rutinas-search-row">
-            <input
-              className="field"
-              placeholder="Buscar rutinas"
-              value={busquedaRutina}
-              onChange={(event) => setBusquedaRutina(event.target.value)}
-            />
+            <label className="gm-search gm-library-search">
+              <GmIcon name="search" />
+              <input
+                placeholder="Buscar rutinas"
+                aria-label="Buscar rutinas"
+                value={busquedaRutina}
+                onChange={(event) => setBusquedaRutina(event.target.value)}
+              />
+            </label>
             <button
               className="btn rutinas-add-btn"
               type="button"
@@ -2845,7 +2879,7 @@ function Rutinas({
           </div>
         </article>
 
-        <article className="box rutinas-detail-box">
+        <article className="box rutinas-detail-box gm-reveal" style={stagger(6)}>
           {rutinaSeleccionada ? (
             <div className="routine-detail detail-rich">
               {/* Queda anclado arriba al scrollear el detalle */}
@@ -3032,10 +3066,23 @@ function Rutinas({
               )}
             </div>
           ) : (
-            <div className="routine-empty-detail">
-              <h2>Detalle</h2>
-              <p className="helper-text">Selecciona una rutina para ver sus detalles.</p>
-              <img src={routineDetailEmptyBodybuilder} alt="Fisicoculturista posando" />
+            <div className="routine-empty-detail gm-scope gm-routine-empty">
+              <div className="gm-routine-empty-art" aria-hidden="true">
+                <span />
+                <img src={routineDetailEmptyBodybuilder} alt="" />
+              </div>
+              <h2>Elegí una rutina</h2>
+              <p>Tocá cualquiera de la lista para ver sus ejercicios, series y grupos musculares, o arrancá una nueva.</p>
+              <div className="gm-routine-empty-actions">
+                <button type="button" className="gm-btn" onClick={abrirEditorNuevaRutina}>
+                  <GmIcon name="plus" />
+                  Crear rutina
+                </button>
+                <button type="button" className="gm-btn ghost" onClick={abrirGeminiPanelLimpio}>
+                  <GeminiSparkIcon />
+                  Pedírsela a Gemini
+                </button>
+              </div>
             </div>
           )}
         </article>

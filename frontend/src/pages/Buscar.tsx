@@ -4,6 +4,9 @@ import VerifiedBadge from "../components/VerifiedBadge";
 import UserAvatar from "../components/UserAvatar";
 import searchEmptyBodybuilders from "../assets/search-empty-bodybuilders.png";
 import { API_URL } from "../lib/api";
+import PageHero from "../components/gm/PageHero";
+import GmIcon from "../components/gm/GmIcon";
+import { formatCount, stagger } from "../lib/gm";
 
 type BuscarProps = {
   usuario: Usuario;
@@ -70,47 +73,70 @@ const writeRecentSearches = (userId: number, items: RecentSearchUser[]) => {
 };
 
 type SearchUserRowProps = {
-  user: RecentSearchUser;
+  user: RecentSearchUser & Partial<Pick<SearchUser, "followers_count" | "lo_sigo">>;
+  index: number;
   onOpen: () => void;
   onRemove?: () => void;
 };
 
-function SearchUserRow({ user, onOpen, onRemove }: SearchUserRowProps) {
+function SearchUserRow({ user, index, onOpen, onRemove }: SearchUserRowProps) {
   return (
-    <article className="user-card search-user-card">
+    <li className="gm-search-row gm-reveal" style={stagger(Math.min(index, 10))}>
       <button
         type="button"
-        className="search-user-open"
+        className="gm-search-row-open"
         onClick={onOpen}
         aria-label={`Ver perfil de ${user.username}`}
       >
-        <UserAvatar
-          username={user.username}
-          photoUrl={user.foto_perfil_url}
-          className="search-user-avatar"
-        />
-        <strong className="verified-name search-user-name">
-          <span className="search-user-name-text">{user.username}</span>
-          <VerifiedBadge tipoUsuario={user.tipo_usuario} />
-        </strong>
+        <UserAvatar username={user.username} photoUrl={user.foto_perfil_url} className="gm-avatar" />
+        <span className="gm-search-row-copy">
+          <strong className="verified-name">
+            <span className="gm-trend-name-text">{user.username}</span>
+            <VerifiedBadge tipoUsuario={user.tipo_usuario} />
+          </strong>
+          {user.followers_count != null ? (
+            <small>
+              {formatCount(user.followers_count)} {user.followers_count === 1 ? "seguidor" : "seguidores"}
+            </small>
+          ) : (
+            <small>Búsqueda reciente</small>
+          )}
+        </span>
+        {user.lo_sigo ? <span className="gm-tag ok">Lo seguís</span> : null}
+        <GmIcon name="arrowRight" className="gm-search-row-arrow" />
       </button>
 
       {onRemove ? (
         <button
           type="button"
-          className="search-recent-remove"
+          className="gm-search-row-remove"
           onClick={onRemove}
           aria-label={`Quitar a ${user.username} de recientes`}
           title="Quitar de recientes"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 6 18 18M18 6 6 18" />
-          </svg>
+          <GmIcon name="close" />
         </button>
       ) : null}
-    </article>
+    </li>
   );
 }
+
+type SuggestedUser = {
+  id: number;
+  username: string;
+  tipo_usuario: string;
+  foto_perfil_url: string | null;
+  followers_count: number;
+  viewer_follows: boolean;
+  categoria: "oficial" | "coach" | "influencer" | "atleta";
+};
+
+const SUGGESTION_LABEL: Record<SuggestedUser["categoria"], string> = {
+  oficial: "Oficial",
+  coach: "Coach",
+  influencer: "Influencer",
+  atleta: "Atleta",
+};
 
 function Buscar({
   usuario,
@@ -127,6 +153,23 @@ function Buscar({
     readRecentSearches(usuario.id)
   );
   const inputRef = useRef<HTMLInputElement>(null);
+  const [suggestions, setSuggestions] = useState<SuggestedUser[]>([]);
+
+  // Sugerencias para cuando el buscador está vacío: cuentas destacadas que todavía no seguís.
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${API}/users/atletas?viewer_id=${usuario.id}`)
+      .then((res) => (res.ok ? (res.json() as Promise<SuggestedUser[]>) : []))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data)) {
+          setSuggestions(data.filter((item) => !item.viewer_follows && item.categoria !== "atleta").slice(0, 6));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [usuario.id]);
 
   const cleanQuery = query.trim();
   const isSearchEmpty = cleanQuery.length === 0;
@@ -218,23 +261,21 @@ function Buscar({
   };
 
   return (
-    <main className="page-shell">
-      <section className="page-hero">
-        <h1>Busca Usuarios</h1>
-      </section>
+    <main className="gm gm-narrow gm-find">
+      <PageHero
+        eyebrow="Buscar"
+        title="Encontrá gente para seguir"
+        subtitle="Buscá por nombre de usuario: atletas, coaches y gimnasios."
+      />
 
-      <section className="search-panel" role="search">
-        <div className="search-input-wrap">
-          <svg className="search-input-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
+      <section className="gm-find-box gm-reveal" style={stagger(3)} role="search">
+        <label className="gm-search gm-find-input">
+          <GmIcon name="search" />
           <input
             ref={inputRef}
-            className="field search-input"
             type="search"
             name="gm-search-query"
-            placeholder="Buscar"
+            placeholder="Buscar usuarios"
             aria-label="Buscar usuarios"
             value={query}
             onChange={(event) => handleQueryChange(event.target.value)}
@@ -254,56 +295,109 @@ function Buscar({
             data-bwignore="true"
             data-form-type="other"
           />
-          {query ? (
+          {loading ? <span className="gm-find-spinner" aria-hidden="true" /> : null}
+          {query && !loading ? (
             <button
               type="button"
-              className="search-input-clear"
+              className="gm-search-clear"
               onClick={clearQuery}
               aria-label="Borrar búsqueda"
               title="Borrar búsqueda"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M7 7 17 17M17 7 7 17" />
-              </svg>
+              <GmIcon name="close" />
             </button>
           ) : null}
-        </div>
+        </label>
       </section>
 
-      {error ? <div className="status error">{error}</div> : null}
+      {error ? (
+        <p className="gm-notice error" role="alert">
+          <GmIcon name="info" />
+          {error}
+        </p>
+      ) : null}
 
       {isSearchEmpty ? (
-        recentSearches.length > 0 ? (
-          <section className="search-recents">
-            <div className="search-recents-head">
-              <h2>Recientes</h2>
-              <button type="button" className="search-recents-clear" onClick={clearRecentSearches}>
-                Borrar todo
-              </button>
-            </div>
-            <div className="user-list">
-              {recentSearches.map((item) => (
-                <SearchUserRow
-                  key={item.id}
-                  user={item}
-                  onOpen={() => openUser(item)}
-                  onRemove={() => removeRecentSearch(item.id)}
-                />
-              ))}
-            </div>
-          </section>
-        ) : (
-          <section className="search-empty-illustration" aria-hidden="true">
-            <img src={searchEmptyBodybuilders} alt="" />
-          </section>
-        )
+        <>
+          {recentSearches.length > 0 ? (
+            <section className="gm-surface gm-find-section gm-reveal" style={stagger(4)}>
+              <div className="gm-find-section-head">
+                <h2>
+                  <GmIcon name="history" />
+                  Recientes
+                </h2>
+                <button type="button" className="gm-link-btn" onClick={clearRecentSearches}>
+                  Borrar todo
+                </button>
+              </div>
+              <ul className="gm-search-list">
+                {recentSearches.map((item, index) => (
+                  <SearchUserRow
+                    key={item.id}
+                    user={item}
+                    index={index}
+                    onOpen={() => openUser(item)}
+                    onRemove={() => removeRecentSearch(item.id)}
+                  />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {suggestions.length > 0 ? (
+            <section className="gm-find-section gm-reveal" style={stagger(5)}>
+              <div className="gm-find-section-head">
+                <h2>
+                  <GmIcon name="sparkle" />
+                  Sugeridos para vos
+                </h2>
+              </div>
+              <div className="gm-suggest-grid">
+                {suggestions.map((item, index) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="gm-suggest gm-reveal gm-lift"
+                    style={stagger(index + 6)}
+                    onClick={() => openUser(item)}
+                  >
+                    <UserAvatar username={item.username} photoUrl={item.foto_perfil_url} className="gm-avatar gm-suggest-avatar" />
+                    <strong>@{item.username}</strong>
+                    <small>
+                      {SUGGESTION_LABEL[item.categoria]} · {formatCount(item.followers_count)} seguidores
+                    </small>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {recentSearches.length === 0 && suggestions.length === 0 ? (
+            <section className="gm-find-illustration gm-fade" aria-hidden="true">
+              <img src={searchEmptyBodybuilders} alt="" />
+            </section>
+          ) : null}
+        </>
       ) : (
-        <section className="user-list" aria-busy={loading}>
-          {resultados.map((item) => (
-            <SearchUserRow key={item.id} user={item} onOpen={() => openUser(item)} />
-          ))}
+        <section className="gm-surface gm-find-section" aria-busy={loading}>
+          <div className="gm-find-section-head">
+            <h2>
+              {searchedQuery === cleanQuery && !loading
+                ? `${resultados.length} ${resultados.length === 1 ? "resultado" : "resultados"}`
+                : "Buscando..."}
+            </h2>
+          </div>
+          <ul className="gm-search-list">
+            {resultados.map((item, index) => (
+              <SearchUserRow key={item.id} user={item} index={index} onOpen={() => openUser(item)} />
+            ))}
+          </ul>
           {showNoResults ? (
-            <p className="search-no-results">No encontramos usuarios para “{cleanQuery}”.</p>
+            <div className="gm-empty">
+              <GmIcon name="search" />
+              <strong>No encontramos usuarios para "{cleanQuery}"</strong>
+              <span>Revisá cómo está escrito o probá con una parte del nombre.</span>
+            </div>
           ) : null}
         </section>
       )}
