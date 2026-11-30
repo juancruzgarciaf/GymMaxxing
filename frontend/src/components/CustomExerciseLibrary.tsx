@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { notifyCustomExercisesUpdated } from "../lib/customExercises";
 import ExerciseMedia from "./ExerciseMedia";
 import "./CustomExerciseLibrary.css";
+import { API_URL } from "../lib/api";
 
 type Exercise = {
   id_ejercicio: number;
@@ -35,7 +36,7 @@ const MUSCLE_GROUP_OPTIONS = [
   "Otro",
 ];
 
-const API = "http://localhost:3000";
+const API = API_URL;
 const EMPTY_FORM = {
   nombre: "",
   grupo_muscular: "",

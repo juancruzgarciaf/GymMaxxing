@@ -37,7 +37,8 @@ app.use("/rutinas/generar", routineGenerationRoutes);
 app.use("/suscripciones", subscriptionRoutes);
 app.use("/musica", musicaRoutes);
 
-// En desarrollo, Mercado Pago necesita una URL publica y luego volvemos al Vite local.
+// Solo para desarrollo con ngrok: si FRONTEND_URL apunta al backend, Mercado Pago vuelve acá
+// y redirigimos al Vite local. En el deploy FRONTEND_URL es la URL del frontend y esto no se usa.
 app.get("/pro", (req, res) => {
   const queryIndex = req.originalUrl.indexOf("?");
   const query = queryIndex >= 0 ? req.originalUrl.slice(queryIndex) : "";
@@ -49,17 +50,23 @@ pool.query("SELECT NOW()")
   .then((res) => console.log("DB OK:", res.rows))
   .catch((err) => console.error("DB ERROR:", err));
 
-// Antes de escuchar, nos aseguramos de que existan las columnas de música
-// (playlist de Spotify y canción de Apple) en entrenamientos y rutinas.
-const startServer = () => app.listen(3000, () => {
-  console.log("Servidor corriendo en http://localhost:3000");
-  console.log(
-    isBucketStorageEnabled
-      ? "Fotos: bucket de Railway"
-      : "Fotos: carpeta local backend/uploads (configurá BUCKET_* en el .env para usar el bucket)"
-  );
-});
+// Nos aseguramos de que existan las columnas de música (playlist de Spotify y canción de
+// Apple) en entrenamientos y rutinas.
+const musicColumnsReady = ensureMusicColumns()
+  .catch((err) => console.error("ERROR COLUMNAS MUSICA:", err));
 
-ensureMusicColumns()
-  .catch((err) => console.error("ERROR COLUMNAS MUSICA:", err))
-  .finally(startServer);
+// En Vercel el backend corre como función: Vercel usa la app exportada y no hay que escuchar
+// un puerto. En local (o en cualquier otro hosting) levantamos el servidor como siempre.
+if (!process.env.VERCEL) {
+  const port = Number(process.env.PORT) || 3000;
+  musicColumnsReady.finally(() => app.listen(port, () => {
+    console.log(`Servidor corriendo en http://localhost:${port}`);
+    console.log(
+      isBucketStorageEnabled
+        ? "Fotos: bucket de Railway"
+        : "Fotos: carpeta local backend/uploads (configurá BUCKET_* en el .env para usar el bucket)"
+    );
+  }));
+}
+
+export default app;

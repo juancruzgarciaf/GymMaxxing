@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import "./ProEvolution.css";
+import { API_URL } from "../lib/api";
 
 type Metric = "durationSeconds" | "volume" | "repetitions";
 type PeriodWeeks = 4 | 12 | 26;
@@ -29,7 +30,7 @@ type ProEvolutionProps = {
   onClose: () => void;
 };
 
-const API = "http://localhost:3000";
+const API = API_URL;
 
 const metricConfig: Record<
   Metric,

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import "./ProMuscleDistribution.css";
+import { API_URL } from "../lib/api";
 
 type PeriodDays = 30 | 90 | 180;
 
@@ -23,7 +24,7 @@ type ProMuscleDistributionProps = {
   onAuthExpired: () => void;
 };
 
-const API = "http://localhost:3000";
+const API = API_URL;
 const CHART_SIZE = 420;
 const CENTER = CHART_SIZE / 2;
 const RADIUS = 130;

@@ -90,6 +90,20 @@ Las respuestas de Apple y Spotify se cachean en el backend (la búsqueda de Appl
 
 ---
 
+##  Deploy (Vercel)
+
+Se deployan dos proyectos de Vercel desde este mismo repo; la base de datos y el bucket de fotos siguen en Railway.
+
+| Proyecto | Root Directory | Variables de entorno |
+|---|---|---|
+| Backend | `backend` | Las mismas del `backend/.env` (base, bucket, Gemini, mail, Google, Mercado Pago). `FRONTEND_URL` = URL del frontend y `MP_WEBHOOK_URL` = URL del backend + `/suscripciones/webhook/mercadopago`. |
+| Frontend | `frontend` | `VITE_API_URL` = URL del backend y `VITE_GOOGLE_CLIENT_ID`. |
+
+- El backend corre como función de Vercel: `src/index.ts` exporta la app y solo escucha un puerto cuando no está en Vercel.
+- En Vercel no hay disco: las fotos tienen que ir al bucket (`BUCKET_*`). Las imágenes de ejercicios del repo se suben una vez con `node scripts/subir-ejercicios-al-bucket.js --apply`.
+- Usar siempre los dominios de producción (`*.vercel.app` fijos), no los de preview, para Mercado Pago y Google.
+- Las funciones de Vercel aceptan hasta 4.5 MB por request: una foto más pesada falla al subirse.
+
 ##  Arquitectura
 
 El proyecto sigue una estructura backend modular:

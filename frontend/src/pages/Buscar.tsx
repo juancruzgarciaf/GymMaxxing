@@ -3,6 +3,7 @@ import type { SearchUser, Usuario } from "../types";
 import VerifiedBadge from "../components/VerifiedBadge";
 import UserAvatar from "../components/UserAvatar";
 import searchEmptyBodybuilders from "../assets/search-empty-bodybuilders.png";
+import { API_URL } from "../lib/api";
 
 type BuscarProps = {
   usuario: Usuario;
@@ -15,7 +16,7 @@ type BuscarProps = {
 
 type RecentSearchUser = Pick<SearchUser, "id" | "username" | "foto_perfil_url" | "tipo_usuario">;
 
-const API = "http://localhost:3000";
+const API = API_URL;
 const SEARCH_DEBOUNCE_MS = 250;
 const MAX_RECENT_SEARCHES = 10;
 

@@ -1,7 +1,9 @@
+import { API_URL } from "./api";
+
 // Música en entrenamientos y rutinas: playlist de Spotify (link pegado) y canción de Apple.
 // Todo pasa por el backend, que habla con Spotify (oEmbed) y Apple (RSS + iTunes Search).
 
-const API = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+const API = API_URL;
 const AUTH_STORAGE_KEY = "gymmaxxing_auth_v1";
 
 export type MusicaPlaylist = {

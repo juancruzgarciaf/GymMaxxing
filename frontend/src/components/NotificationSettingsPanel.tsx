@@ -1,7 +1,8 @@
 import { useEffect, useState, type ChangeEvent } from "react";
 import type { NotificationPreferences } from "../types";
+import { API_URL } from "../lib/api";
 
-const API = "http://localhost:3000";
+const API = API_URL;
 
 type NotificationSettingsPanelProps = {
   authToken: string | null;

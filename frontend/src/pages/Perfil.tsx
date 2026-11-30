@@ -25,6 +25,7 @@ import type {
   SocialUser,
   Usuario,
 } from "../types";
+import { API_URL } from "../lib/api";
 
 type PerfilProps = {
   usuario: Usuario;
@@ -41,7 +42,7 @@ type PerfilProps = {
   onUserUpdated: (usuario: Usuario) => void;
 };
 
-const API = "http://localhost:3000";
+const API = API_URL;
 const TRAINING_LEVEL_OPTIONS = ["Principiante", "Avanzado", "Veterano", "GYMMAXXER"];
 const GENDER_OPTIONS = [
   { value: "hombre", label: "Hombre" },
