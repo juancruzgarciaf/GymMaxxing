@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { Pool } from "pg";
+import { attachDatabasePool } from "@vercel/functions";
 
 // Las fechas se guardan en columnas TIMESTAMP (sin zona horaria) con NOW().
 // Si Node y Postgres usan zonas distintas (por ejemplo, la base de Railway corre en UTC
@@ -25,6 +26,8 @@ if (Number.isNaN(dbPort)) {
   throw new Error("DB_PORT debe ser un numero valido en backend/.env");
 }
 
+const isVercel = Boolean(process.env.VERCEL);
+
 export const pool = new Pool({
   user: getEnv("DB_USER"),
   host: getEnv("DB_HOST"),
@@ -34,10 +37,19 @@ export const pool = new Pool({
   options: `-c timezone=${APP_TIMEZONE}`,
   // Por defecto pg cierra las conexiones que quedan 10 s sin uso. Con la base en Railway
   // abrir una conexion nueva (TCP + TLS + login) cuesta bastante, y eso hacia que la
-  // primera carga despues de un rato quieto fuera lenta. Las mantenemos vivas mas tiempo.
-  idleTimeoutMillis: 5 * 60 * 1000,
+  // primera carga despues de un rato quieto fuera lenta. En local las mantenemos vivas mas tiempo.
+  // En Vercel hay muchas instancias a la vez y cada una tiene su pool: si cada una guarda
+  // conexiones abiertas, Postgres se queda sin lugar ("too many clients already"). Ahi usamos
+  // pocas conexiones por instancia y las cerramos rapido.
+  max: isVercel ? 3 : 10,
+  idleTimeoutMillis: isVercel ? 5 * 1000 : 5 * 60 * 1000,
   keepAlive: true,
 });
+
+// En Vercel, cierra las conexiones inactivas antes de que la funcion se suspenda.
+if (isVercel) {
+  attachDatabasePool(pool);
+}
 
 // Si Railway corta una conexion inactiva, que no se caiga el proceso: el pool la descarta
 // y abre otra en la proxima consulta.
