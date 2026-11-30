@@ -6,6 +6,7 @@ import UserAvatar from "../components/UserAvatar";
 import ExerciseMedia from "../components/ExerciseMedia";
 import MusicaChips from "../components/MusicaChips";
 import { cancionDesdeCampos, playlistDesdeCampos } from "../lib/musica";
+import { API_URL } from "../lib/api";
 
 type EntrenamientoDetalleProps = {
   entrenamiento: EntrenamientoResumen;
@@ -15,7 +16,7 @@ type EntrenamientoDetalleProps = {
   onCopyToTraining: (training: EntrenamientoResumen) => void;
 };
 
-const API = "http://localhost:3000";
+const API = API_URL;
 
 const formatDate = (value: string | null) => {
   if (!value) {

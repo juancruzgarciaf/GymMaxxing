@@ -7,8 +7,9 @@ import type {
   TrainingSetType,
 } from "../types";
 import { limitDescription, limitTitle } from "./textLimits";
+import { API_URL } from "./api";
 
-const API = "http://localhost:3000";
+const API = API_URL;
 const AUTH_STORAGE_KEY = "gymmaxxing_auth_v1";
 
 // Crear rutinas y agregarles ejercicios exige estar logueado (el backend toma el creador del token).

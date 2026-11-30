@@ -25,6 +25,7 @@ import GymBroxx from "./components/GymBroxx/GymBroxx";
 
 import RutinaCompartida from "./pages/RutinaCompartida";
 import Rutinas from "./pages/Rutinas";
+import { API_URL } from "./lib/api";
 
 type AuthScreen = "login" | "register";
 type MainScreen =
@@ -532,7 +533,7 @@ function App() {
     }
 
     try {
-      const res = await fetch("http://localhost:3000/notificaciones?limit=1", {
+      const res = await fetch(`${API_URL}/notificaciones?limit=1`, {
         headers: {
           Authorization: `Bearer ${authToken}`,
         },
@@ -582,7 +583,7 @@ function App() {
 
     const loadPlan = async () => {
       try {
-        const res = await fetch("http://localhost:3000/suscripciones/me", {
+        const res = await fetch(`${API_URL}/suscripciones/me`, {
           headers: { Authorization: `Bearer ${authToken}` },
         });
 

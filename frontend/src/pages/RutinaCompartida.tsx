@@ -13,6 +13,7 @@ import VerifiedBadge from "../components/VerifiedBadge";
 import ExerciseMedia from "../components/ExerciseMedia";
 import MusicaChips from "../components/MusicaChips";
 import { playlistDesdeCampos } from "../lib/musica";
+import { API_URL } from "../lib/api";
 
 type RutinaCompartidaProps = {
   usuario: Usuario;
@@ -25,7 +26,7 @@ type RutinaCompartidaProps = {
 
 type RoutineCreator = Pick<Usuario, "id" | "username" | "tipo_usuario" | "foto_perfil_url">;
 
-const API = "http://localhost:3000";
+const API = API_URL;
 
 const normalizeText = (value?: string | null) =>
   (value ?? "")

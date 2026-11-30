@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import type { DiscoverRoutineSummary, EntrenamientoResumen, Usuario } from "../types";
 import VerifiedBadge from "../components/VerifiedBadge";
 import trendsEmptyBodybuilder from "../assets/trends-empty-bodybuilder.png";
+import { API_URL } from "../lib/api";
 
 type TrendUser = Usuario & {
   followers_count: number;
@@ -39,7 +40,7 @@ type TendenciasProps = {
   onOpenRoutine?: (routineId: number) => void;
 };
 
-const API = "http://localhost:3000";
+const API = API_URL;
 const TRENDS_BASE_PATH = "/descubrir/tendencias";
 const SCROLL_STORAGE_PREFIX = "gymmaxxing_trends_scroll:";
 

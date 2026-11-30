@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import "./ProExerciseProgress.css";
+import { API_URL } from "../lib/api";
 
 type Metric = "maxWeight" | "repetitions" | "volume";
 type PeriodDays = 90 | 180 | 365;
@@ -42,7 +43,7 @@ type ProExerciseProgressProps = {
   onAuthExpired: () => void;
 };
 
-const API = "http://localhost:3000";
+const API = API_URL;
 const WIDTH = 820;
 const HEIGHT = 300;
 const PADDING_X = 48;

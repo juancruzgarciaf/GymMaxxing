@@ -3,6 +3,7 @@ import FeedSidebar from "../components/FeedSidebar";
 import RoutinePostCard from "../components/RoutinePostCard";
 import TrainingPostCard from "../components/TrainingPostCard";
 import type { EntrenamientoResumen, FeedItem, PerfilUsuario, RoutinePostSummary, SuggestedAthlete, Usuario } from "../types";
+import { API_URL } from "../lib/api";
 
 type HomeProps = {
   usuario: Usuario;
@@ -14,7 +15,7 @@ type HomeProps = {
   onSaveAsRoutine: (training: EntrenamientoResumen, customName?: string) => void | Promise<void>;
 };
 
-const API = "http://localhost:3000";
+const API = API_URL;
 const FEED_PAGE_SIZE = 10;
 
 type FeedResponse = {

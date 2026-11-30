@@ -1,4 +1,6 @@
-const API_ORIGIN = "http://localhost:3000";
+import { API_URL } from "./api";
+
+const API_ORIGIN = API_URL;
 
 export const resolveMediaUrl = (value?: string | null) => {
   if (!value) return null;

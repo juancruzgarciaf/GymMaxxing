@@ -5,8 +5,9 @@ import { CircleMarker, MapContainer, Marker, Popup, TileLayer, useMap, useMapEve
 import { useNavigate } from "react-router-dom";
 import type { Gimnasio } from "../types";
 import VerifiedBadge from "../components/VerifiedBadge";
+import { API_URL } from "../lib/api";
 
-const API = "http://localhost:3000";
+const API = API_URL;
 
 type Position = {
   lat: number;

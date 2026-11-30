@@ -1,6 +1,7 @@
 import { useState, type FormEventHandler } from "react";
 import logo from "../assets/logo.png";
 import { USERNAME_MAX_LENGTH, limitUsername } from "../lib/textLimits";
+import { API_URL } from "../lib/api";
 
 type RegisterProps = {
   goToLogin: () => void;
@@ -28,7 +29,7 @@ function Register({ goToLogin }: RegisterProps) {
     try {
       setLoading(true);
       setFeedback(null);
-      const res = await fetch("http://localhost:3000/auth/register", {
+      const res = await fetch(`${API_URL}/auth/register`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -3,8 +3,9 @@ import { isVideoMediaUrl, resolveMediaUrl } from "../lib/media";
 import type { NotificationItem, Usuario } from "../types";
 import UserAvatar from "./UserAvatar";
 import "./NotificationsDrawer.css";
+import { API_URL } from "../lib/api";
 
-const API = "http://localhost:3000";
+const API = API_URL;
 
 type NotificationsResponse = {
   items: NotificationItem[];

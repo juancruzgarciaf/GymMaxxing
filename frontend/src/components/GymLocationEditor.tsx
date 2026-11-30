@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CircleMarker, MapContainer, TileLayer, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
+import { API_URL } from "../lib/api";
 
 type Location = { latitud: number; longitud: number };
 
@@ -18,7 +19,7 @@ export default function GymLocationEditor({ token }: { token: string }) {
 
   useEffect(() => {
     let active = true;
-    fetch("http://localhost:3000/gimnasios/mi-ubicacion", { headers: { Authorization: `Bearer ${token}` } })
+    fetch(`${API_URL}/gimnasios/mi-ubicacion`, { headers: { Authorization: `Bearer ${token}` } })
       .then(async (response) => {
         if (!response.ok) throw new Error("No se pudo cargar la ubicación");
         return response.json() as Promise<Location | null>;
@@ -34,7 +35,7 @@ export default function GymLocationEditor({ token }: { token: string }) {
     setSaving(true);
     setMessage("");
     try {
-      const response = await fetch("http://localhost:3000/gimnasios/mi-ubicacion", {
+      const response = await fetch(`${API_URL}/gimnasios/mi-ubicacion`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(location),

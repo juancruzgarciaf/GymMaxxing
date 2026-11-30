@@ -3,6 +3,7 @@ import { GoogleLogin, type CredentialResponse } from "@react-oauth/google";
 import showcase from "../assets/login-showcase.png";
 import logo from "../assets/logo.png";
 import type { Usuario } from "../types";
+import { API_URL } from "../lib/api";
 
 type LoginProps = {
   goToRegister: () => void;
@@ -37,7 +38,7 @@ function Login({ goToRegister, onLoginSuccess }: LoginProps) {
     try {
       setLoading(true);
       setFeedback(null);
-      const res = await fetch("http://localhost:3000/auth/login", {
+      const res = await fetch(`${API_URL}/auth/login`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -79,7 +80,7 @@ function Login({ goToRegister, onLoginSuccess }: LoginProps) {
     try {
       setLoading(true);
       setFeedback(null);
-      const res = await fetch("http://localhost:3000/auth/google", {
+      const res = await fetch(`${API_URL}/auth/google`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

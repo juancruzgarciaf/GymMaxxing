@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { API_URL } from "../lib/api";
 
 type PlanId = "monthly" | "yearly" | "lifetime";
 
@@ -91,7 +92,7 @@ function Pro({ onClose, onExplorePro, authToken, onAuthExpired }: ProProps) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("http://localhost:3000/suscripciones/plans", { headers: { Authorization: `Bearer ${authToken}` } })
+    fetch(`${API_URL}/suscripciones/plans`, { headers: { Authorization: `Bearer ${authToken}` } })
       .then(async (res) => {
         if (res.status === 401) { onAuthExpired(); throw new Error("Sesión vencida"); }
         if (!res.ok) throw new Error("No se pudieron cargar los precios");
@@ -119,7 +120,7 @@ function Pro({ onClose, onExplorePro, authToken, onAuthExpired }: ProProps) {
     const loadSubscription = async () => {
       attempts += 1;
       try {
-        const response = await fetch("http://localhost:3000/suscripciones/sync", {
+        const response = await fetch(`${API_URL}/suscripciones/sync`, {
           method: "POST",
           headers: { Authorization: `Bearer ${authToken}` },
         });
@@ -174,7 +175,7 @@ function Pro({ onClose, onExplorePro, authToken, onAuthExpired }: ProProps) {
     setMessageTone("error");
 
     try {
-      const response = await fetch("http://localhost:3000/suscripciones/checkout", {
+      const response = await fetch(`${API_URL}/suscripciones/checkout`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -216,7 +217,7 @@ function Pro({ onClose, onExplorePro, authToken, onAuthExpired }: ProProps) {
     try {
       setCancelLoading(true);
       setMessage("");
-      const response = await fetch("http://localhost:3000/suscripciones/cancel", {
+      const response = await fetch(`${API_URL}/suscripciones/cancel`, {
         method: "POST",
         headers: { Authorization: `Bearer ${authToken}` },
       });

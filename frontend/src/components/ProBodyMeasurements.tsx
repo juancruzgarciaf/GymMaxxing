@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import "./ProBodyMeasurements.css";
+import { API_URL } from "../lib/api";
 
 type MeasurementKey = "peso" | "cintura" | "pecho" | "brazo" | "cadera" | "muslo";
 
@@ -20,7 +21,7 @@ type Props = {
   onAuthExpired: () => void;
 };
 
-const API = "http://localhost:3000";
+const API = API_URL;
 const metrics: Array<{ key: MeasurementKey; label: string; unit: string }> = [
   { key: "peso", label: "Peso", unit: "kg" },
   { key: "cintura", label: "Cintura", unit: "cm" },

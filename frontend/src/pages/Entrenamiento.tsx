@@ -19,6 +19,7 @@ import {
   type MusicaCancion,
   type MusicaPlaylist,
 } from "../lib/musica";
+import { API_URL } from "../lib/api";
 
 type Ejercicio = {
   id_ejercicio: number;
@@ -113,7 +114,7 @@ type EntrenamientoProps = {
 
 type VistaEntrenamiento = "inicio" | "ejecucion" | "guardar";
 
-const API = "http://localhost:3000";
+const API = API_URL;
 const AUTH_STORAGE_KEY = "gymmaxxing_auth_v1";
 const ACTIVE_TRAINING_STORAGE_PREFIX = "gymmaxxing_active_training_v1";
 const TRAINING_DELETED_EVENT = "gymmaxxing:training-deleted";

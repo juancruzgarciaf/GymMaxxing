@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { isVideoMediaUrl, resolveMediaUrl } from "../lib/media";
+import { API_URL } from "../lib/api";
 
 type ExerciseMediaProps = {
   exerciseId: number;
@@ -8,7 +9,7 @@ type ExerciseMediaProps = {
   canUpload?: boolean;
 };
 
-const API = "http://localhost:3000";
+const API = API_URL;
 const AUTH_STORAGE_KEY = "gymmaxxing_auth_v1";
 
 const getStoredToken = () => {

@@ -16,6 +16,7 @@ import {
   type MusicaCancion,
   type MusicaPlaylist,
 } from "../lib/musica";
+import { API_URL } from "../lib/api";
 
 type TrainingPostCardProps = {
   item: EntrenamientoResumen;
@@ -27,7 +28,7 @@ type TrainingPostCardProps = {
   onTrainingDeleted?: (trainingId: number) => void;
 };
 
-const API = "http://localhost:3000";
+const API = API_URL;
 const TRAINING_DELETED_EVENT = "gymmaxxing:training-deleted";
 const AUTH_STORAGE_KEY = "gymmaxxing_auth_v1";
 

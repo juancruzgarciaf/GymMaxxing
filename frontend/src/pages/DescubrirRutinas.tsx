@@ -9,6 +9,7 @@ import {
 import { TITLE_MAX_LENGTH, limitTitle } from "../lib/textLimits";
 import type { DiscoverRoutineSummary, RoutineExerciseDetailed, RoutineSummary, Usuario } from "../types";
 import VerifiedBadge from "../components/VerifiedBadge";
+import { API_URL } from "../lib/api";
 
 type DescubrirRutinasProps = {
   usuario: Usuario;
@@ -20,7 +21,7 @@ type OrdenDiscover = "recientes" | "populares" | "copiadas" | "guardadas" | "ran
 type TipoCreador = "todos" | "usuario" | "entrenador" | "gimnasio";
 type SaveRoutineMode = "guardar" | "copiar";
 
-const API = "http://localhost:3000";
+const API = API_URL;
 const ORDEN_OPTIONS: Array<{ value: OrdenDiscover; label: string }> = [
   { value: "recientes", label: "Mas nuevas" },
   { value: "populares", label: "Populares" },

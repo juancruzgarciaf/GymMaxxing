@@ -19,6 +19,7 @@ import MusicaChips from "../components/MusicaChips";
 import MusicaEditor from "../components/MusicaEditor";
 import { guardarPlaylistRutina, playlistDesdeCampos, type MusicaPlaylist } from "../lib/musica";
 import { setTypeShortLabel } from "../lib/setTypeShort";
+import { API_URL } from "../lib/api";
 
 type Rutina = {
   id_rutina: number;
@@ -156,7 +157,7 @@ type PersistedRutinaEjercicio = {
   }>;
 };
 
-const API = "http://localhost:3000";
+const API = API_URL;
 const AUTH_STORAGE_KEY = "gymmaxxing_auth_v1";
 const RUTINA_PREFS_KEY = "gymmaxxing_rutina_series_v1";
 const EXERCISE_NOTE_MAX_LENGTH = 120;
