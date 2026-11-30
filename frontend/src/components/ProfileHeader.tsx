@@ -113,7 +113,6 @@ function ProfileHeader({
                 <img
                   src={photo.src}
                   alt=""
-                  loading="lazy"
                   decoding="async"
                   onError={(event) => {
                     // Si la foto no carga, queda el cuadro vacio en vez del icono de imagen rota.

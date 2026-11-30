@@ -6847,6 +6847,10 @@ button.discover-module-card:hover,
 }
 
 .profile-photo-strip-item img {
+  /* Absoluta para no depender del alto del <button>: en Safari el height: 100% de un hijo
+     de un boton no se resuelve y la imagen queda con alto 0. */
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
