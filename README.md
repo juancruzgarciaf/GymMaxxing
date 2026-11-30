@@ -158,3 +158,7 @@ Actualmente el sistema cuenta con:
 * Backend completamente conectado a base de datos
 
 ---
+
+
+<img width="1560" height="750" alt="image" src="https://github.com/user-attachments/assets/25d0483c-be2c-44e6-9a0a-171702d46fad" />
+
