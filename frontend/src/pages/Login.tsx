@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEventHandler } from "react";
+import { useEffect, useRef, useState, type FormEventHandler } from "react";
 import { GoogleLogin, type CredentialResponse } from "@react-oauth/google";
 import showcase from "../assets/login-showcase.png";
 import logo from "../assets/logo.png";
@@ -16,6 +16,23 @@ function Login({ goToRegister, onLoginSuccess }: LoginProps) {
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "error" | "ok"; text: string } | null>(null);
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+  const googleWrapRef = useRef<HTMLDivElement>(null);
+  const [googleButtonWidth, setGoogleButtonWidth] = useState(360);
+
+  // Google renderiza el botón dentro de un iframe con ancho fijo (min 200px, max 400px).
+  // Medimos el contenedor para que el botón ocupe el mismo ancho que el formulario sin recortarse.
+  useEffect(() => {
+    const el = googleWrapRef.current;
+    if (!el) return;
+    const update = () => {
+      const next = Math.round(Math.min(400, Math.max(200, el.clientWidth)));
+      setGoogleButtonWidth((prev) => (prev === next ? prev : next));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [googleClientId]);
 
   useEffect(() => {
     if (!feedback) {
@@ -145,8 +162,9 @@ function Login({ goToRegister, onLoginSuccess }: LoginProps) {
           </form>
 
           {googleClientId ? (
-            <div className="google-login-wrap">
+            <div className="google-login-wrap" ref={googleWrapRef}>
               <GoogleLogin
+                key={googleButtonWidth}
                 onSuccess={(credentialResponse) => {
                   void handleGoogleLogin(credentialResponse);
                 }}
@@ -155,7 +173,7 @@ function Login({ goToRegister, onLoginSuccess }: LoginProps) {
                 }}
                 text="signin_with"
                 shape="rectangular"
-                width="360"
+                width={googleButtonWidth}
               />
             </div>
           ) : null}

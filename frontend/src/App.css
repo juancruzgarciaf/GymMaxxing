@@ -357,16 +357,17 @@
 
 .google-login-wrap {
   width: 100%;
+  min-width: 0;
   display: flex;
   justify-content: center;
   min-height: 42px;
   margin-top: 12px;
 }
 
-.google-login-wrap > div,
-.google-login-wrap iframe {
-  width: 100% !important;
-  max-width: 360px;
+.google-login-wrap > div {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
 }
 
 .auth-link-btn {
